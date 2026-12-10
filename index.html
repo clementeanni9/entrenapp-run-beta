@@ -226,6 +226,14 @@ html[data-theme="light"] [style*="background:#48484A"]{background:var(--prev)!im
 .stf .z{fill:none;stroke:var(--green);stroke-width:4;stroke-linecap:round}
 .stf .fl{stroke:var(--sep);stroke-width:3;stroke-linecap:round;stroke-dasharray:1 8}
 .stf .pr{fill:none;stroke:var(--sep);stroke-width:6;stroke-linecap:round}
+.gp{margin:2px 0 10px}
+.gp .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.gp .txt{font-size:13px;color:var(--t2);font-variant-numeric:tabular-nums}.gp .txt b{color:var(--t1);font-weight:600}
+.gp .ch{display:flex;gap:2px;background:var(--s2);border-radius:8px;padding:2px;flex:none}
+.gp .ch button{font-size:11px;min-height:24px;padding:0 7px;border-radius:6px;color:var(--t2)}
+.gp .ch button.on{background:var(--segon);color:var(--t1);font-weight:600}
+.gp .bar{height:6px;border-radius:3px;background:var(--s2);overflow:hidden;margin-top:6px}
+.gp .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--blue),var(--green));transition:width .4s}
 </style>
 </head>
 <body>
@@ -1066,7 +1074,9 @@ const Q=[
   {k:'dist',ty:'seg',l:'Distancia',req:1,of:()=>UI.convert?[['10','10K'],['21','21K'],['42','42K']]:[['10','10K'],['21','21K'],['42','42K'],['gen','Sin carrera']],hintf:a=>a.dist==='gen'?'Plan para ponerte en forma, en bloques de 8 semanas. Al terminar cada bloque eliges cómo seguir: subir, mantener o preparar una carrera.':convNow()?'Tu registro se conserva: el plan de carrera empieza el '+fmtL(wStart(convB0()))+' y parte de lo que has corrido.':''},
   {k:'raceName',ty:'text',l:'Nombre de la carrera',req:1,ph:'Por ejemplo, Medio Maratón de Madrid',if:a=>a.dist!=='gen'},
   {k:'raceDate',ty:'date',l:'Fecha de la carrera',req:1,if:a=>a.dist!=='gen'},
-  {k:'startDate',ty:'date',l:'Fecha de inicio del plan',req:1,if:()=>!convNow()}]},
+  {k:'startDate',ty:'date',l:'Fecha de inicio del plan',req:1,if:()=>!convNow()},
+  {k:'far',ty:'list',req:1,if:a=>!convNow()&&farN(a)>26&&farN(a)<=52,lf:a=>'Tu carrera está a '+farN(a)+' semanas. Un plan específico funciona mejor con 26 semanas como máximo. ¿Cómo lo hacemos?',
+   of:a=>farOpts(a),hintf:a=>farHint(a)}]},
  {t:'Situación actual',f:[
   {k:'running',ty:'list',l:'¿Estás corriendo actualmente?',req:1,o:[['reg','Sí, con regularidad'],['occ','De vez en cuando'],['no','No estoy entrenando']]},
   {k:'canRun',ty:'list',l:'¿Cuánto puedes correr hoy seguido, a ritmo cómodo?',req:1,if:a=>a.running==='no',o:[['none','Nada todavía'],['1-2','1-2 km (10-15 min)'],['3-5','3-5 km (20-30 min)'],['5+','Más de 5 km']]},
@@ -1131,7 +1141,7 @@ function validate(step){
   else if(step===1&&a.dist!=='gen'&&a.raceDate&&a.startDate){const t=iso(today0());
     if(a.raceDate<=t)e.raceDate='La carrera tiene que ser en el futuro.';
     else if(a.startDate<iso(addD(today0(),-60)))e.startDate='La fecha de inicio no puede ser de hace más de dos meses.';
-    else{const n=weeksFor(a);if(a.startDate>=a.raceDate||n<3)e.startDate='Deja al menos 3 semanas entre el inicio y la carrera.';else if(n>26)e.startDate='Como máximo 26 semanas entre el inicio y la carrera. Empieza más tarde.';}}
+    else{const n=weeksFor(a);if(a.startDate>=a.raceDate||n<3)e.startDate='Deja al menos 3 semanas entre el inicio y la carrera.';else if(n>52)e.startDate='Como máximo un año entre el inicio y la carrera. Empieza más tarde.';}}
   if(step===4&&a.prefDays&&a.prefDays.length&&a.runDays&&a.prefDays.length<+a.runDays)e.prefDays=`Has marcado ${a.prefDays.length} día${a.prefDays.length>1?'s':''} y quieres correr ${a.runDays}. Marca al menos ${a.runDays} o déjalo vacío.`;
   return e;
 }
@@ -1293,12 +1303,24 @@ function rulesHTML(){
   <h3>Descanso</h3><p>Al menos un día completo sin correr por semana. Dormir 7-9 h es parte del entrenamiento. Nunca recuperes una sesión perdida juntando dos en el mismo día.</p>
   <h3>Zapatillas</h3><p>Cámbialas a los 600-800 km. No estrenes zapatillas ni ropa el día de la carrera.</p></div>`;
 }
+function gpMode(){try{return localStorage.getItem('entrenappRunBeta.pbar')||'ses'}catch(e){return 'ses'}}
+function gpHTML(){
+  if(!S.plan)return '';const m=gpMode(),t=today0(),ws=S.plan.filter(W=>!W.ph0||W.sessions.length);
+  let done=0,tot=0,txt='';
+  if(m==='km'){S.plan.forEach(W=>{if(!W.ph0)tot+=W.vol||0;W.sessions.forEach(s=>{if(RUNT.has(s.type))done+=lkm(s,S.log[s.id]);});});
+    txt=`<b>${nf(done,1)}</b> de ${nf(tot,0)} km`;}
+  else if(m==='weeks'){const first=(ws[0]&&ws[0].n)||1;tot=NW-first+1;done=Math.max(0,Math.min(curWeek(),NW+1)-first);
+    txt=curWeek()<first?`Empiezas el ${fmtD(wStart(first))} · ${tot} semanas`:curWeek()>NW?`<b>${tot}</b> de ${tot} semanas`:`Semana <b>${curWeek()-first+1}</b> de ${tot}`;}
+  else{allSessions().forEach(x=>{if(x.s.optional||x.s.extra)return;tot++;if(S.log[x.s.id]&&S.log[x.s.id].st==='done')done++;});
+    txt=`<b>${done}</b> de ${tot} sesiones`;}
+  const pct=tot?Math.min(100,done/tot*100):0;
+  return `<div class="gp"><div class="row"><span class="txt">${txt} · ${Math.round(pct)} %</span><span class="ch" role="radiogroup" aria-label="Qué muestra la barra">${[['km','Km'],['ses','Sesiones'],['weeks','Semanas']].map(([k,l])=>`<button role="radio" aria-checked="${m===k}" class="${m===k?'on':''}" data-a="gpm" data-v="${k}">${l}</button>`).join('')}</span></div><div class="bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>`;}
 function headerHTML(){
   const d=dayDiff(today0(),RACE),a=S.answers;
   const G=a.dist==='gen';
   const cnt=G?(d>=0?`<b>${d+1}</b><span>${d===0?'día':'días'} de bloque</span>`:'<b>0</b><span>Bloque terminado</span>'):d>0?`<b>${d}</b><span>${d===1?'día':'días'} para la carrera</span>`:d===0?'<b>Hoy</b><span>es la carrera</span>':'<b>0</b><span>Carrera completada</span>';
   let rd='';try{const r=riskNow();if(r&&r.items.length+(r.pain?1:0)>0){const c=r.lvl==='red'?'red':r.lvl==='orange'?'orange':'green';rd=`<button data-a="tab" data-v="res" aria-label="Estado de la carga" style="display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:12px;color:var(--t2)"><i style="width:10px;height:10px;border-radius:50%;background:var(--${c});display:inline-block"></i>Carga</button>`;}else if(r&&logsOf(S.plan,today0()).length)rd=`<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--t2)"><i style="width:10px;height:10px;border-radius:50%;background:var(--green);display:inline-block"></i>Carga</span>`;}catch(e){}
-  return `<div class="hero"><div><div class="lt">EntrenApp Run</div><div class="sub">${esc(a.name)} · ${G?'Forma general · Bloque '+(+a.blk||1)+' · hasta el '+fmtL(RACE):esc(a.raceName)+' · '+DCFG[a.dist].lab+' · '+fmtL(RACE)}${dayDiff(today0(),startOf(a))>0?' · Empiezas el '+fmtD(startOf(a)):''}</div></div><div class="count">${cnt}${rd?'<div>'+rd+'</div>':''}</div></div>
+  return `<div class="hero"><div><div class="lt">EntrenApp Run</div><div class="sub">${esc(a.name)} · ${G?'Forma general · Bloque '+(+a.blk||1)+' · hasta el '+fmtL(RACE):esc(a.raceName)+' · '+DCFG[a.dist].lab+' · '+fmtL(RACE)}${dayDiff(today0(),startOf(a))>0?' · Empiezas el '+fmtD(startOf(a)):''}</div></div><div class="count">${cnt}${rd?'<div>'+rd+'</div>':''}</div></div>${gpHTML()}
   <div class="tabs"><div class="seg" role="tablist">${[['plan','Plan'],['res','Resumen'],['prog','Progreso'],['ritmos','Ritmos']].map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" class="${UI.tab===k?'on':''}" data-a="tab" data-v="${k}">${l}${k==='res'&&needsAttention()?'<i class="dot" aria-label="Pendiente"></i>':''}</button>`).join('')}</div>${themeBtn()}</div>`;
 }
 function actionsHTML(){
@@ -1309,7 +1331,7 @@ function actionsHTML(){
 }
 function planTab(P){
   const cw=curWeek();
-  return blockCardHTML()+S.plan.filter(W=>!(W.ph0&&!W.sessions.length)).map(W=>weekHTML(W,P,cw)).join('');
+  return targetCardHTML()+(S.answers.target?'':blockCardHTML())+S.plan.filter(W=>!(W.ph0&&!W.sessions.length)).map(W=>weekHTML(W,P,cw)).join('');
 }
 function resTab(P){
   const a=S.answers,cw=curWeek(),meta=S.meta;
@@ -1371,7 +1393,7 @@ function progTab(){
   h+=`<div class="card small">Carga de sesión = RPE x minutos (sRPE de Foster). Carga prevista = minutos previstos x RPE esperado (rodaje 3,5; tirada larga 4,5; calidad 6,5; test 9; fuerza 5; carrera 8).</div>`;
   return h;
 }
-const STR=[{"n": "Postura del niño", "d": "2 min 30 s", "c": "Glúteos hacia los talones y brazos lejos. Nota cómo se abre la espalda.", "z": "Espalda y dorsales", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M238 118 Q 195 90 150 124\"/><path class=\"o\" d=\"M150 124 L105 140 L60 147\"/><path class=\"o\" d=\"M238 118 L200 146 L252 148 L272 149\"/><circle class=\"ho\" cx=\"126\" cy=\"137\" r=\"15\"/><path class=\"i\" d=\"M238 118 Q 195 90 150 124\"/><path class=\"i\" d=\"M150 124 L105 140 L60 147\"/><path class=\"i\" d=\"M238 118 L200 146 L252 148 L272 149\"/><circle class=\"hf\" cx=\"126\" cy=\"137\" r=\"13\"/><path class=\"z\" d=\"M236 116 Q 195 88 152 122\"/></svg>"}, {"n": "Piernas en la pared", "d": "2 min 30 s", "c": "Glúteos cerca de la pared y rodillas levemente flexionadas. Deja que el peso de las piernas caiga sobre la pared.", "z": "Isquiotibiales y gemelos", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><line class=\"pr\" x1=\"44\" y1=\"14\" x2=\"44\" y2=\"150\"/><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M82 146 L196 142\"/><path class=\"o\" d=\"M188 142 L152 148 L117 149\"/><path class=\"o\" d=\"M82 146 L88 93 L62 44 L56 32\"/><circle class=\"ho\" cx=\"219\" cy=\"138\" r=\"15\"/><path class=\"i\" d=\"M82 146 L196 142\"/><path class=\"i\" d=\"M188 142 L152 148 L117 149\"/><path class=\"i\" d=\"M82 146 L88 93 L62 44 L56 32\"/><circle class=\"hf\" cx=\"219\" cy=\"138\" r=\"13\"/><path class=\"z\" d=\"M84 136 L87 94 L66 52\"/></svg>"}, {"n": "Extensión sobre fitball", "d": "2 min 30 s", "c": "Apoya la mitad de la espalda en la pelota, brazos hacia atrás y deja caer la cabeza si no te marea.", "z": "Cadena de flexión", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><circle class=\"pr\" cx=\"150\" cy=\"114\" r=\"36\"/><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M196 116 Q 160 66 112 84\"/><path class=\"o\" d=\"M112 84 L80 92 L48 110\"/><path class=\"o\" d=\"M196 116 L240 132 L272 146 L284 149\"/><circle class=\"ho\" cx=\"92\" cy=\"98\" r=\"15\"/><path class=\"i\" d=\"M196 116 Q 160 66 112 84\"/><path class=\"i\" d=\"M112 84 L80 92 L48 110\"/><path class=\"i\" d=\"M196 116 L240 132 L272 146 L284 149\"/><circle class=\"hf\" cx=\"92\" cy=\"98\" r=\"13\"/><path class=\"z\" d=\"M190 108 Q 160 62 116 78\"/></svg>"}, {"n": "Flexor de cadera de rodillas", "d": "2 min 30 s por lado", "c": "Mete la pelvis hacia dentro y aprieta el glúteo de la pierna de atrás. No arquees la zona lumbar.", "z": "Psoas y cuádriceps de la pierna de atrás", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M160 100 L162 50\"/><path class=\"o\" d=\"M160 54 L146 76 L158 96\"/><path class=\"o\" d=\"M160 100 L212 102 L218 146 L236 149\"/><path class=\"o\" d=\"M160 100 L138 146 L94 147 L80 149\"/><circle class=\"ho\" cx=\"164\" cy=\"34\" r=\"15\"/><path class=\"i\" d=\"M160 100 L162 50\"/><path class=\"i\" d=\"M160 54 L146 76 L158 96\"/><path class=\"i\" d=\"M160 100 L212 102 L218 146 L236 149\"/><path class=\"i\" d=\"M160 100 L138 146 L94 147 L80 149\"/><circle class=\"hf\" cx=\"164\" cy=\"34\" r=\"13\"/><path class=\"z\" d=\"M168 108 L150 138\"/></svg>"}, {"n": "Gemelo y sóleo en la pared", "d": "2 min 30 s por pierna", "c": "Talón de atrás pegado al suelo. La primera mitad con la rodilla estirada (gemelo) y la segunda con la rodilla flexionada (sóleo).", "z": "Gemelo y sóleo de la pierna de atrás", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><line class=\"pr\" x1=\"56\" y1=\"14\" x2=\"56\" y2=\"150\"/><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M160 92 L112 52\"/><path class=\"o\" d=\"M112 52 L86 60 L62 62\"/><path class=\"o\" d=\"M160 92 L120 112 L124 146 L108 149\"/><path class=\"o\" d=\"M160 92 L206 120 L250 146 L232 149\"/><circle class=\"ho\" cx=\"98\" cy=\"40\" r=\"15\"/><path class=\"i\" d=\"M160 92 L112 52\"/><path class=\"i\" d=\"M112 52 L86 60 L62 62\"/><path class=\"i\" d=\"M160 92 L120 112 L124 146 L108 149\"/><path class=\"i\" d=\"M160 92 L206 120 L250 146 L232 149\"/><circle class=\"hf\" cx=\"98\" cy=\"40\" r=\"13\"/><path class=\"z\" d=\"M216 116 L246 134\"/></svg>"}];
+const STR=[{"n": "Postura del niño", "d": "2 min 30 s", "c": "Glúteos hacia los talones y brazos lejos. Nota cómo se abre la espalda.", "z": "Espalda y dorsales", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M238 118 Q 195 90 150 124\"/><path class=\"o\" d=\"M150 124 L105 140 L60 147\"/><path class=\"o\" d=\"M238 118 L200 146 L252 148 L272 149\"/><circle class=\"ho\" cx=\"126\" cy=\"137\" r=\"15\"/><path class=\"i\" d=\"M238 118 Q 195 90 150 124\"/><path class=\"i\" d=\"M150 124 L105 140 L60 147\"/><path class=\"i\" d=\"M238 118 L200 146 L252 148 L272 149\"/><circle class=\"hf\" cx=\"126\" cy=\"137\" r=\"13\"/><path class=\"z\" d=\"M236 116 Q 195 88 152 122\"/></svg>"}, {"n": "Piernas en la pared", "d": "2 min 30 s", "c": "Glúteos cerca de la pared y rodillas levemente flexionadas. Pies paralelos al suelo. Deja que el peso de las piernas caiga sobre la pared.", "z": "Isquiotibiales y gemelos", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><line class=\"pr\" x1=\"44\" y1=\"14\" x2=\"44\" y2=\"150\"/><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M82 146 L196 142\"/><path class=\"o\" d=\"M188 142 L152 148 L117 149\"/><path class=\"o\" d=\"M82 146 L88 93 L62 44 L86 42\"/><circle class=\"ho\" cx=\"219\" cy=\"138\" r=\"15\"/><path class=\"i\" d=\"M82 146 L196 142\"/><path class=\"i\" d=\"M188 142 L152 148 L117 149\"/><path class=\"i\" d=\"M82 146 L88 93 L62 44 L86 42\"/><circle class=\"hf\" cx=\"219\" cy=\"138\" r=\"13\"/><path class=\"z\" d=\"M84 136 L87 94 L66 52\"/></svg>"}, {"n": "Extensión sobre fitball", "d": "2 min 30 s", "c": "Apoya la mitad de la espalda en la pelota, brazos hacia atrás y deja caer la cabeza si no te marea.", "z": "Cadena de flexión", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><circle class=\"pr\" cx=\"150\" cy=\"114\" r=\"36\"/><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M196 116 Q 160 66 112 84\"/><path class=\"o\" d=\"M112 84 L80 92 L48 110\"/><path class=\"o\" d=\"M196 116 L240 132 L272 146 L284 149\"/><circle class=\"ho\" cx=\"92\" cy=\"98\" r=\"15\"/><path class=\"i\" d=\"M196 116 Q 160 66 112 84\"/><path class=\"i\" d=\"M112 84 L80 92 L48 110\"/><path class=\"i\" d=\"M196 116 L240 132 L272 146 L284 149\"/><circle class=\"hf\" cx=\"92\" cy=\"98\" r=\"13\"/><path class=\"z\" d=\"M190 108 Q 160 62 116 78\"/></svg>"}, {"n": "Flexor de cadera de rodillas", "d": "2 min 30 s por lado", "c": "Mete la pelvis hacia dentro y aprieta el glúteo de la pierna de atrás. No arquees la zona lumbar.", "z": "Psoas y cuádriceps de la pierna de atrás", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M160 100 L162 50\"/><path class=\"o\" d=\"M160 54 L146 76 L158 96\"/><path class=\"o\" d=\"M160 100 L212 102 L218 146 L236 149\"/><path class=\"o\" d=\"M160 100 L138 146 L94 147 L80 149\"/><circle class=\"ho\" cx=\"164\" cy=\"34\" r=\"15\"/><path class=\"i\" d=\"M160 100 L162 50\"/><path class=\"i\" d=\"M160 54 L146 76 L158 96\"/><path class=\"i\" d=\"M160 100 L212 102 L218 146 L236 149\"/><path class=\"i\" d=\"M160 100 L138 146 L94 147 L80 149\"/><circle class=\"hf\" cx=\"164\" cy=\"34\" r=\"13\"/><path class=\"z\" d=\"M168 108 L150 138\"/></svg>"}, {"n": "Gemelo en la pared", "d": "2 min 30 s por pierna", "c": "Manos en la pared y brazos estirados. Pierna de atrás estirada con el talón apoyado; inclínate hacia la pared sin despegarlo.", "z": "Gemelo de la pierna de atrás", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><line class=\"pr\" x1=\"50\" y1=\"14\" x2=\"50\" y2=\"150\"/><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M164 92 L112 54\"/><path class=\"o\" d=\"M112 54 L60 46\"/><path class=\"o\" d=\"M164 92 L118 110 L124 146 L106 149\"/><path class=\"o\" d=\"M164 92 L208 120 L252 146 L234 149\"/><circle class=\"ho\" cx=\"100\" cy=\"40\" r=\"15\"/><path class=\"i\" d=\"M164 92 L112 54\"/><path class=\"i\" d=\"M112 54 L60 46\"/><path class=\"i\" d=\"M164 92 L118 110 L124 146 L106 149\"/><path class=\"i\" d=\"M164 92 L208 120 L252 146 L234 149\"/><circle class=\"hf\" cx=\"100\" cy=\"40\" r=\"13\"/><path class=\"z\" d=\"M218 116 L248 134\"/></svg>"}, {"n": "Sóleo en el cajón", "d": "2 min 30 s por pierna", "c": "Mitad del pie sobre el cajón y mitad por fuera, con el talón hacia abajo. Rodilla flexionada y apoya los antebrazos en el muslo para llevar el peso hacia delante.", "z": "Sóleo de la pierna de arriba", "s": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 170\"><rect class=\"pr\" x=\"30\" y=\"96\" width=\"90\" height=\"54\" rx=\"4\"/><line class=\"fl\" x1=\"20\" y1=\"151\" x2=\"300\" y2=\"151\"/><path class=\"o\" d=\"M190 66 L156 28\"/><path class=\"o\" d=\"M156 28 L162 50 L128 48\"/><path class=\"o\" d=\"M190 66 L128 52 L136 84 L102 84\"/><path class=\"o\" d=\"M190 66 L192 108 L194 146 L176 149\"/><circle class=\"ho\" cx=\"142\" cy=\"16\" r=\"15\"/><path class=\"i\" d=\"M190 66 L156 28\"/><path class=\"i\" d=\"M156 28 L162 50 L128 48\"/><path class=\"i\" d=\"M190 66 L128 52 L136 84 L102 84\"/><path class=\"i\" d=\"M190 66 L192 108 L194 146 L176 149\"/><circle class=\"hf\" cx=\"142\" cy=\"16\" r=\"13\"/><path class=\"z\" d=\"M142 58 L148 80\"/></svg>"}];
 function stretchHTML(){return `<h2>Estiramientos</h2><div class="card"><h3>Cuándo y cómo</h3><p class="small" style="margin:0">Opcionales. Mejor en frío: un par de horas después de correr o en un día de descanso, no justo al terminar. Mantén cada postura 2 min 30 s, respirando por la nariz y relajado. Tensión suave, nunca dolor. Sirven para ganar movilidad y soltar; por sí solos no previenen lesiones.</p></div>`+STR.map(x=>`<div class="card stc"><div class="stf" role="img" aria-label="${x.n}">${x.s}</div><h3>${x.n}</h3><div class="nums">${x.d}</div><div class="small" style="margin-top:4px"><span style="color:var(--green);font-weight:600">${x.z}</span></div><div class="ds" style="margin-top:6px">${x.c}</div></div>`).join('');}
 function ritmosTab(P){
   const a=S.answers,ord=['easy','long','hm','thr','int'];
@@ -1468,6 +1490,43 @@ function arm(key,btn,label,orig){
 
 /* ========= Bloques sin carrera ========= */
 const convNow=()=>!!(UI.editing&&S.answers&&S.answers.dist==='gen'&&S.draft&&S.draft.dist!=='gen');
+
+/* ========= Carrera a más de 26 semanas ========= */
+const MIDD={'42':'21','21':'10','10':'10'};
+function farN(a){if(!a||!a.dist||a.dist==='gen'||!a.startDate||!a.raceDate||a.startDate>=a.raceDate)return 0;return weeksFor(a);}
+function farBase(n){return Math.min(26,n-4);}
+function farMid(a,n){const md=MIDD[a.dist]||'10',L2=Math.min(26,Math.max(DCFG[a.dist].minW+4,Math.round(n/2))),L1=n-L2;return {md,L1,L2,ok:L1>=DCFG[md].minW&&L1<=26,date:addD(mondayOf(startOf(a)),7*L1-1)};}
+function farOpts(a){const n=farN(a),m=farMid(a,n),o=[['base','Fase de base y después el plan de carrera'],['long','Un solo plan largo hasta la carrera']];
+  if(m.ok)o.push(['mid','Una carrera de preparación antes ('+DCFG[m.md].lab+')']);return o;}
+function farHint(a){const n=farN(a);if(!a.far)return 'Elige una opción para ver cómo quedaría.';
+  if(a.far==='base'){const S2=farBase(n),e=addD(mondayOf(startOf(a)),7*(n-S2)-1);return 'Hasta el '+fmtL(e)+' haces '+(n-S2)+' semanas de base progresiva. Después, la app te propone empezar el plan de carrera de '+S2+' semanas partiendo de lo que hayas corrido.';}
+  if(a.far==='long')return 'Un único plan de '+n+' semanas. Llegas a tu volumen alto antes y lo mantienes muchas semanas, con una descarga cada 4. Es el más simple, pero puede hacerse repetitivo y no tiene ningún objetivo intermedio.';
+  if(a.far==='mid'){const m=farMid(a,n);return 'Primero te preparas para un '+DCFG[m.md].lab+' hacia el '+fmtL(m.date)+' ('+m.L1+' semanas). Busca una carrera cerca de esa fecha. Después encadenas el plan de '+m.L2+' semanas para tu carrera, partiendo de lo que hayas corrido.';}
+  return '';}
+function farApply(a){const n=farN(a);if(n<=26||!a.far){delete a.far;return;}
+  if(a.far==='long')return;
+  const t={dist:a.dist,raceName:a.raceName,raceDate:a.raceDate,goal:a.goal};if(a.goalTime)t.goalTime=a.goalTime;
+  if(a.far==='base'){const S2=farBase(n);a.target=t;a.dist='gen';a.goal='finish';delete a.goalTime;a.raceName='Forma general';a.blk=1;delete a.b0;delete a.keep;
+    a.raceDate=iso(addD(mondayOf(startOf(a)),7*(n-S2)-1));return;}
+  if(a.far==='mid'){const m=farMid(a,n);if(!m.ok){a.far='long';return;}a.target=t;a.dist=m.md;a.goal='finish';delete a.goalTime;
+    a.raceName='Carrera de preparación';a.raceDate=iso(m.date);}}
+function targetCardHTML(){
+  const a=S.answers,t=a&&a.target;if(!t)return '';
+  const cw=curWeek(),T=DCFG[t.dist],when=fmtL(parseISO(t.raceDate)),G=a.dist==='gen';
+  if(cw<NW)return `<div class="card" style="border:1px solid var(--sep)"><h3>${G?'Fase de base':'Camino a tu carrera'}</h3><p class="small" style="margin:0">${G?'Construyes la base hasta el '+fmtL(RACE)+'.':'Primero, '+esc(a.raceName)+' el '+fmtL(RACE)+'.'} Después empieza tu plan para ${esc(t.raceName)} (${T.lab}, ${when}).</p></div>`;
+  return `<div class="card" style="border:1px solid var(--blue)"><h3>${G?'Base terminada':'Después de tu carrera de preparación'}</h3>
+  <p class="small">Toca empezar el plan para ${esc(t.raceName)} (${T.lab}, ${when}). Parte de lo que has corrido en las últimas semanas y tu registro se conserva.</p>
+  <button class="btn" data-a="tgtGo">Empezar mi plan de carrera</button></div>`;}
+function startTarget(){
+  const L=S.answers,t=L&&L.target;if(!t)return;setCal(L);
+  const b0=L.dist==='gen'?Math.max(convB0(),1):Math.max(NW+1,convB0());
+  const a=JSON.parse(JSON.stringify(L));Object.assign(a,{dist:t.dist,raceName:t.raceName,raceDate:t.raceDate,goal:t.goal||'finish'});
+  if(t.goalTime)a.goalTime=t.goalTime;else delete a.goalTime;
+  const rem=weeksFor(a)-b0+1;if(rem<3){toast('Queda muy poco para la carrera. Edita tus respuestas para ajustar el plan.');return;}
+  const r=recentLoad(Math.min(b0-1,NW));
+  delete a.target;delete a.far;delete a.keep;delete a.blk;a.b0=b0;a.kmWeek=Math.max(5,r.v);a.longRun=Math.max(3,r.l);a.running='reg';if(!a.years)a.years='<6m';a.daysNow=+a.runDays;
+  S.hist=S.hist.filter(h=>h.from<b0);S.hist.push({a,from:b0});rebuild();save();
+  UI.open=new Set([Math.min(Math.max(b0,1),NW)]);UI.view='plan';UI.tab='plan';render();window.scrollTo(0,0);toast('Plan de carrera creado. Tu registro se conserva.');}
 function convB0(){const c=cwRaw(),t=today0();return Math.max(1,(t.getDay()+6)%7===0?c:c+1);}
 function recentLoad(endW){
   const ws=S.plan.filter(W=>W.n<=endW&&W.n>endW-3&&!W.ph0);if(!ws.length)return {v:+S.answers.kmWeek||0,l:+S.answers.longRun||0};
@@ -1502,6 +1561,7 @@ function generate(){
   if(a.dist==='gen'){a.goal='finish';delete a.goalTime;a.raceName='Forma general';
     if(!(Lh&&Lh.dist==='gen'&&Lh.startDate===a.startDate)){delete a.b0;delete a.keep;a.blk=1;a.raceDate=iso(addD(mondayOf(startOf(a)),7*GENW-1));}else{a.raceDate=Lh.raceDate;a.b0=Lh.b0;a.blk=Lh.blk;a.keep=Lh.keep;}}
   if(!a.raceDate)a.raceDate='2027-04-04';if(!a.raceName)a.raceName='Carrera';
+  if(a.dist!=='gen'&&!convNow())farApply(a);
   if(S.hist.length&&UI.editing&&Lh&&Lh.dist==='gen'&&a.dist!=='gen'&&Lh.startDate===a.startDate){
     setCal(Lh);const b0=convB0(),r=recentLoad(b0-1);
     a.b0=b0;delete a.keep;delete a.blk;a.kmWeek=Math.max(5,r.v);a.longRun=Math.max(3,r.l);a.running='reg';if(!a.years)a.years='<6m';a.daysNow=+a.runDays;
@@ -1542,6 +1602,8 @@ document.addEventListener('click',async e=>{
   else if(A==='lfSet'){const k=b.dataset.k;UI.lf[k]=k==='zone'?b.dataset.v:+b.dataset.v;if(k==='pain'&&+b.dataset.v===0)UI.lf.zone='';UI.lf.err='';render(true);}
   else if(A==='blkUp'){nextBlock('up');}
   else if(A==='blkKeep'){nextBlock('keep');}
+  else if(A==='gpm'){try{localStorage.setItem('entrenappRunBeta.pbar',b.dataset.v)}catch(e){}render(true);}
+  else if(A==='tgtGo'){startTarget();}
   else if(A==='blkRace'){S.draft=JSON.parse(JSON.stringify(S.answers));S.draft.dist='';S.draft.raceName='';S.draft.raceDate='';S.draft.goal='';UI.convert=true;UI.editing=true;UI.view='quiz';UI.step=1;UI.errs={};render();window.scrollTo(0,0);}
   else if(A==='extraPast'){const w=+b.dataset.w,xid='x'+w+'-'+Date.now().toString(36);if(!S.extras[w])S.extras[w]=[];S.extras[w].push({id:xid,day:UI.xd,km:3,past:true});rebuild();save();closeSheet();UI.open.add(w);
     UI.lf={id:xid,hr:'',km:'',min:'',paceTxt:'',rpe:null,pain:0,zone:'',note:''};render(true);setTimeout(()=>{const e=document.querySelector('[data-lf=km]');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});},120);}
