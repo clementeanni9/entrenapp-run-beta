@@ -1,6 +1,6 @@
 {
   "name": "EntrenApp Run Beta",
-  "short_name": "Run Beta",
+  "short_name": "EntrenApp Run Beta",
   "description": "Plan de entrenamiento personalizado para 10K, 21K y 42K.",
   "lang": "es",
   "id": "./",
