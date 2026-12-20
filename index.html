@@ -299,12 +299,12 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='3.3',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='3.4',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
-const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,savedAt:S.savedAt||0});
-const EMPTYX=()=>({extras:{},adj:[],rest:[],noAdj:{},lastAdj:null});
+const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},savedAt:S.savedAt||0});
+const EMPTYX=()=>({extras:{},adj:[],rest:[],noAdj:{},lastAdj:null,jnt:{}});
 function fromV1(d){return Object.assign({hist:d.answers?[{a:fixA(d.answers),from:1}]:[],log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:[],dismiss:{},savedAt:0},EMPTYX());}
-function norm(d){if(!d)return null;if(d.v===2)return {hist:(d.hist||[]).map(h=>({a:fixA(h.a),from:h.from})),log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:d.repeats||[],dismiss:d.dismiss||{},extras:d.extras||{},adj:d.adj||[],rest:d.rest||[],noAdj:d.noAdj||{},lastAdj:d.lastAdj||null,savedAt:d.savedAt||0};if(d.answers||d.draft)return fromV1(d);return null;}
+function norm(d){if(!d)return null;if(d.v===2)return {hist:(d.hist||[]).map(h=>({a:fixA(h.a),from:h.from})),log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:d.repeats||[],dismiss:d.dismiss||{},extras:d.extras||{},adj:d.adj||[],rest:d.rest||[],noAdj:d.noAdj||{},lastAdj:d.lastAdj||null,jnt:d.jnt||{},savedAt:d.savedAt||0};if(d.answers||d.draft)return fromV1(d);return null;}
 function load(){try{const t=localStorage.getItem(KEY2);if(t)return norm(JSON.parse(t));const o=localStorage.getItem(KEY);if(o)return norm(JSON.parse(o));}catch(e){}return null;}
 const SYNC={db:null,ref:null,state:(window.claude&&typeof window.claude.use==='function')?'local':'device',busy:false,again:false,timer:null};
 function save(){S.savedAt=Date.now();try{localStorage.setItem(KEY2,JSON.stringify(persisted()));}catch(e){}queueRemote();}
@@ -1232,7 +1232,7 @@ function weekOfS(s){for(const W of S.plan)if(W.sessions.includes(s)||W.sessions.
 function sessionHTML(s,W,P){
   const l=S.log[s.id],done=l&&l.st==='done',skip=l&&l.st==='skip',[tl,tc]=TAG[s.type]||TAG.easy;
   let h=`<div class="ses${done?' done':''}${skip?' skip':''}" id="s_${s.id}"><div class="stop"><div class="tx"><span class="tag" style="color:${tc};background:${tc}26">${tl}</span><div class="stitle">${esc(s.title)}</div>
-  <div class="smeta">${s.km?(s.approx?'≈ ':'')+nf(s.km,1)+' km · ':''}${s.min} min</div></div>
+  <div class="smeta">${s.km?(s.approx?'≈ ':'')+nf(s.km,1)+' km · ':''}${s.min} min</div>${(j=>j?`<div class="small" style="margin-top:4px;color:var(--blue);font-weight:600">${j.n?'Con '+esc(j.n):'Invitación enviada'}${j.h?' · '+esc(j.h):''}${j.l?' · '+esc(j.l):''}</div>`:'')(jntOf(W,s))}</div>
   <button class="chk${done?' on':''}${skip?' no':''}" data-a="${done||skip?'unlog':'done'}" data-id="${s.id}" aria-label="${done?'Hecha. Pulsa para desmarcar':skip?'No hecha. Pulsa para desmarcar':'Marcar como hecha'}">${done?'<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>':skip?'<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="#000" stroke-width="2.6" stroke-linecap="round"/></svg>':'<span class="small" style="font-size:11px;color:var(--t1)">Hecha</span>'}</button></div>`;
   if(s.warm)h+=`<div class="blk"><div class="lb">Calentamiento</div><p>${esc(s.warm)}</p></div>`;
   if(s.circ){s.circ.forEach(c=>{h+=`<div class="circt">${esc(c.name)}</div><ul class="circ">${c.items.map(it=>`<li><span>${esc(it.n)}</span><span>${esc(it.d)}</span></li>`).join('')}</ul>`;});}
@@ -1260,7 +1260,7 @@ function sessionHTML(s,W,P){
   }
   const opts=DAYS.map((d,i)=>`<option value="${i}"${dayOf(s)===i?' selected':''}>Mover a: ${d} ${dDate(W.n,i).getDate()}</option>`).join('');
   const xdel=s.extra&&!l?`<button class="lbtn" data-a="xDel" data-id="${s.id}">Quitar</button>`:'';
-  h+=`<div class="ctrl"><select aria-label="Mover a otro día" data-mv="${s.id}">${opts}</select>${!done&&!skip&&!s.extra?`<button class="lbtn" data-a="skip" data-id="${s.id}">No hecha</button>`:''}${xdel}</div></div>`;
+  h+=`<div class="ctrl"><select aria-label="Mover a otro día" data-mv="${s.id}">${opts}</select>${!done&&!skip&&!s.extra?`<button class="lbtn" data-a="skip" data-id="${s.id}">No hecha</button>`:''}${xdel}${RUNT.has(s.type)&&s.type!=='race'&&!done&&!skip?(jntOf(W,s)?`<button class="lbtn" data-a="jIcsMine" data-id="${s.id}">Al calendario</button><button class="lbtn" data-a="jDel" data-id="${s.id}">Quitar quedada</button>`:`<button class="lbtn" data-a="jInv" data-id="${s.id}">Correr con alguien</button>`):''}</div></div>`;
   return h;
 }
 function weekHTML(W,P,cw){
@@ -1325,7 +1325,7 @@ function headerHTML(){
 }
 function actionsHTML(){
   const ar=UI.armed.reset;
-  return `<div class="actions"><button class="btn sec" data-a="edit">Editar respuestas</button><div class="row"><button class="btn sec" data-a="copy">Copiar plan</button><button class="btn sec" data-a="backup">Exportar progreso</button></div><button class="btn ${ar?'armed':'danger'}" data-a="reset">${ar?'Pulsa otra vez para borrar':'Empezar de nuevo'}</button></div>
+  return `<div class="actions"><button class="btn sec" data-a="jInbox">Tengo una invitación</button><button class="btn sec" data-a="edit">Editar respuestas</button><div class="row"><button class="btn sec" data-a="copy">Copiar plan</button><button class="btn sec" data-a="backup">Exportar progreso</button></div><button class="btn ${ar?'armed':'danger'}" data-a="reset">${ar?'Pulsa otra vez para borrar':'Empezar de nuevo'}</button></div>
   <div class="foot" id="sync" role="status">${syncText()}</div>
   <div class="foot">Este plan es orientativo y no sustituye una valoración médica o profesional.</div>`;
 }
@@ -1587,6 +1587,7 @@ function generate(){
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const A=b.dataset.a,id=b.dataset.id;
+  if(A[0]==='j'&&await jAction(A,b,id))return;
   if(A==='start'){S.draft=Object.assign({},JSON.parse(JSON.stringify(DEF)),{startDate:defStart()});UI.view='quiz';UI.step=0;UI.errs={};UI.editing=false;save();render();window.scrollTo(0,0);}
   else if(A==='set'){let v=b.dataset.v;if(/^\d+$/.test(v)&&['daysNow','days','runDays','strDays','longDay','strengthDays','otherSports'].includes(b.dataset.k))v=+v;S.draft[b.dataset.k]=v;delete UI.errs[b.dataset.k];save();render(true);}
   else if(A==='sw'){const k=b.dataset.k;S.draft[k]=S.draft[k]==='si'?'no':'si';save();render(true);}
@@ -1669,6 +1670,7 @@ document.addEventListener('input',e=>{
     const s0=findS(UI.lf.id);const pv=document.getElementById('lfprev');if(pv)pv.innerHTML=lfPreview(s0);
     const pc=document.getElementById('lfpc');if(pc&&k!=='pace'){const km=+UI.lf.km,mn=+UI.lf.min;pc.textContent=km>0&&mn>0?'Calculado: '+mmss(mn*60/km)+' /km. Corrígelo si tu reloj dice otra cosa.':'Se calcula con los km y los minutos.';const pi=document.getElementById('lfpace');if(pi)pi.placeholder=km>0&&mn>0?mmss(mn*60/km):'';}}
   else if(t.dataset.x==='km'){UI.xkm=t.value;}
+  else if(t.dataset.jn&&UI.jn){UI.jn[t.dataset.jn]=t.value;}
 });
 document.addEventListener('change',async e=>{
   const t=e.target;
@@ -1685,6 +1687,145 @@ document.addEventListener('change',async e=>{
   else if(t.dataset.in&&t.tagName==='SELECT'){S.draft[t.dataset.in]=+t.value;save();}
   else if(t.dataset.in==='startDate'||t.dataset.in==='raceDate'){S.draft[t.dataset.in]=t.value;delete UI.errs[t.dataset.in];save();render(true);}
 });
+/* ========= Correr juntos ========= */
+/* Sin servidor: la invitación viaja dentro del enlace (#junt=...). Cada uno conserva sus datos en su móvil. */
+const HARD=new Set(['quality','test','race']);
+function b64e(o){const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function b64d(t){t=String(t).replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return JSON.parse(new TextDecoder().decode(u));}
+function invParse(txt){const m=/junt=([A-Za-z0-9_\-]+)/.exec(String(txt||''))||/^\s*([A-Za-z0-9_\-]{20,})\s*$/.exec(String(txt||''));if(!m)return null;
+  try{const o=b64d(m[1]);if(!o||o.v!==1||!/^\d{4}-\d{2}-\d{2}$/.test(o.d))return null;return o;}catch(e){return null;}}
+function invOf(s,W,P,h,l){const z=(s.zones||[]).map(x=>({z:x.z,n:x.n,p:x.pace}));
+  return {v:1,n:S.answers.name||'',d:iso(sDate(W,s)),h:h||'',l:l||'',t:s.type,ti:s.title,km:s.km||0,min:s.min||0,m:(s.main||[]).slice(0,5),e:P.pace.easy,z};}
+function invURL(o){return location.origin+location.pathname+'#junt='+b64e(o);}
+const fullD=d=>DAYS[(d.getDay()+6)%7].toLowerCase()+' '+fmtD(d);
+const whenTxt=o=>fullD(parseISO(o.d))+(o.h?' a las '+o.h:'')+(o.l?' en '+o.l:'');
+function jntOf(W,s){return S.jnt&&RUNT.has(s.type)?S.jnt[iso(sDate(W,s))]:null;}
+
+/* Hoja del que invita */
+function jInvSheet(){
+  const s=findS(UI.jn.id),W=weekOfS(s),d=sDate(W,s);
+  let h=`<h3 style="font-size:20px">Correr con alguien</h3><p class="small">${esc(s.title)} · ${fullD(d)}${s.km?' · '+nf(s.km,1)+' km':''}</p>
+  <p class="small" style="margin-top:8px">Le mandas un enlace. Al abrirlo, su app compara su sesión de ese día con la tuya y os propone cómo correr juntos sin romper el plan de ninguno.</p>
+  <div class="field" style="margin-top:14px"><label for="jnh">Hora (opcional)</label><input class="inp" id="jnh" type="time" value="${esc(UI.jn.h)}" data-jn="h"></div>
+  <div class="field"><label for="jnl">Lugar (opcional)</label><input class="inp" id="jnl" type="text" maxlength="60" placeholder="Ej.: Retiro, puerta de Alcalá" value="${esc(UI.jn.l)}" data-jn="l"></div>
+  <button class="btn" data-a="jSend">Enviar invitación</button><button class="btn sec" style="margin-top:10px" data-a="closeSheet">Cancelar</button>`;
+  sheet(h);
+}
+
+/* Propuesta conjunta: o = invitación (el otro), s = mi sesión, P = mi perfil */
+function jCombine(o,s,P){
+  const out=[],n=o.n||'tu compañero',mH=HARD.has(s.type),oH=HARD.has(o.t),me=P.pace.easy,ot=o.e||me;
+  const com=[Math.max(me[0],ot[0]),Math.max(me[1],ot[1])],gap=Math.abs((me[0]+me[1])/2-(ot[0]+ot[1])/2);
+  const slow=(me[0]+me[1])/2>=(ot[0]+ot[1])/2?'tú':n;
+  if(!mH&&!oH){
+    out.push(gap<5?`Corred juntos a ${pr(com)}: tenéis el mismo ritmo suave.`:`Corred juntos a ${pr(com)}: el ritmo suave del más lento (${slow==='tú'?'el tuyo':'el de '+esc(n)}).`);
+    if(gap>45)out.push(`Hay más de 45 s/km de diferencia entre vuestros rodajes. Para el más rápido será muy suave: vale como regenerativo. No lo compenséis apretando al final.`);
+    const a=+s.km||0,b=+o.km||0;
+    if(a&&b&&Math.abs(a-b)>=1){const lo=Math.min(a,b),hi=Math.max(a,b);out.push(`Juntos los primeros ${nf(lo,1)} km. ${a>b?'Tú sigues':esc(n)+' sigue'} solo los ${nf(hi-lo,1)} km que faltan.`);}
+    if(s.type==='long'&&s.zones&&s.zones.some(z=>z.z==='hm'))out.push('Tu final a ritmo de carrera lo haces por tu cuenta, al terminar la parte común.');
+    if(o.t==='long'&&(o.z||[]).some(z=>z.z==='hm'))out.push(`${esc(n)} tiene un final a ritmo de carrera: lo hace solo/a al acabar la parte común.`);
+    if(s.type==='rw')out.push('Tú haces caminar y trotar: que te acompañe también en los tramos de caminar, o quedad solo para tus bloques de trote.');
+  }else if(mH!==oH){
+    const q=mH?'tú':n;
+    out.push('Calentamiento y vuelta a la calma juntos, a ritmo suave.');
+    out.push(`En la parte principal, ${q==='tú'?'tú haces tus series':esc(n)+' hace sus series'} y el otro rueda suave por el mismo circuito (pista o un bucle de 1-2 km) para no separaros.`);
+    out.push(`${q==='tú'?esc(n):'Tú'} no sigue el ritmo de las series: su día es suave y tiene que seguir siéndolo.`);
+  }else{
+    out.push('Calentamiento juntos. Cada uno hace sus series a su ritmo, en el mismo circuito.');
+    const mz=(s.zones||[]).find(z=>z.z!=='easy'),oz=mz&&(o.z||[]).find(z=>z.z===mz.z);
+    if(mz&&oz&&Math.abs((mz.pace[0]+mz.pace[1])/2-(oz.p[0]+oz.p[1])/2)<=8)out.push(`Vuestro ritmo de ${esc(mz.n.toLowerCase())} es casi igual: podéis hacer las series juntos, siempre que ninguno vaya por encima de su rango.`);
+    else out.push('Vuestros ritmos de series son distintos: no os arrastréis el uno al otro.');
+    out.push('Vuelta a la calma juntos.');
+  }
+  out.push('Si alguno llega con dolor de 4/10 o más, cada uno por su lado.');
+  return out;
+}
+
+/* Sesiones mías que podría mover a ese día, de mejor a peor */
+function jMoveOpts(W,d){
+  const t=today0(),hd=(x,dd)=>W.sessions.some(s=>s!==x&&!s.optional&&(HARD.has(s.type)||s.type==='long')&&dayOf(s)===dd);
+  const out=[];
+  W.sessions.forEach(s=>{
+    if(!RUNT.has(s.type)||s.type==='race'||s.extra||s.optional||S.log[s.id]||dayOf(s)===d||sDate(W,s)<t)return;
+    const hard=HARD.has(s.type)||s.type==='long';let c='green',why='Buen cambio';
+    if(hard&&(hd(s,d-1)||hd(s,d+1))){c='orange';why='Quedaría pegado a otro día exigente';}
+    else if(!hard&&hd(s,d+1)&&W.sessions.some(x=>x.type==='long'&&dayOf(x)===d+1)){c='orange';why='Víspera de la tirada larga: muy suave';}
+    out.push({s,c,why,r:(c==='green'?0:10)+(s.type==='easy'?0:s.type==='long'?1:2)});
+  });
+  return out.sort((a,b)=>a.r-b.r).slice(0,3);
+}
+
+function oSesHTML(o){return `<div class="card" style="margin-top:12px"><div class="small">Sesión de ${esc(o.n||'tu compañero')}</div><h3 style="margin-top:4px">${esc(o.ti)}</h3><div class="small">${o.km?nf(o.km,1)+' km · ':''}${o.min} min${o.e?' · suave a '+pr(o.e):''}</div>${o.m&&o.m.length?`<ul style="margin:8px 0 0 18px">${o.m.map(x=>`<li class="small">${esc(x)}</li>`).join('')}</ul>`:''}</div>`;}
+
+/* Hoja del que recibe */
+function jRecvSheet(){
+  const o=UI.inv;if(!o)return;
+  const D=parseISO(o.d),n=o.n||'Alguien';
+  let h=`<h3 style="font-size:20px">${esc(n)} te invita a correr</h3><p style="margin-top:4px">${esc(whenTxt(o))}</p>`;
+  if(D<today0())h+=`<div class="alert" style="--c:var(--orange);margin-top:12px"><b>Fecha pasada</b><p>Esta invitación era para un día que ya pasó.</p></div>`;
+  h+=oSesHTML(o);
+  if(!S.plan||!S.answers){
+    h+=`<div class="alert" style="--c:var(--blue);margin-top:12px"><b>Aquí no hay ningún plan</b><p>Si ya usas EntrenApp Run desde la pantalla de inicio, en el iPhone esa app guarda tus datos aparte de Safari. Copia el enlace, abre la app y pégalo en Plan > Tengo una invitación.</p></div>
+    <button class="btn" data-a="jCopyInv">Copiar enlace</button><button class="btn sec" style="margin-top:10px" data-a="jIcs">Añadir al calendario</button><button class="btn sec" style="margin-top:10px" data-a="closeSheet">Cerrar</button>`;
+    sheet(h);return;}
+  const w=Math.floor(dayDiff(START,D)/7)+1,d=(D.getDay()+6)%7;
+  if(w<1||w>NW){h+=`<div class="alert" style="--c:var(--blue);margin-top:12px"><b>Fuera de tu plan</b><p>Ese día queda fuera de las fechas de tu plan. Corred a tu ritmo suave (${pr(profile(S.answers).pace.easy)}).</p></div>
+    <button class="btn" data-a="jIcs">Añadir al calendario</button><button class="btn sec" style="margin-top:10px" data-a="closeSheet">Cerrar</button>`;sheet(h);return;}
+  const W=S.plan[w-1],P=profile(S.answers);
+  const mine=W.sessions.filter(s=>!s.optional&&RUNT.has(s.type)&&dayOf(s)===d);
+  if(mine.length){
+    const s=mine.find(x=>x.type!=='extra')||mine[0];
+    h+=`<div class="card" style="margin-top:12px"><div class="small">Tu sesión ese día</div><h3 style="margin-top:4px">${esc(s.title)}</h3><div class="small">${s.km?nf(s.km,1)+' km · ':''}${s.min} min</div></div>`;
+    if(s.type==='race')h+=`<div class="alert" style="--c:var(--red);margin-top:12px"><b>Es tu día de carrera</b><p>Ese día corres la tuya. Mejor otro día.</p></div>`;
+    else h+=`<div class="alert" style="--c:var(--green);margin-top:12px"><b>Cómo correr juntos</b><ul style="margin:6px 0 0 18px">${jCombine(o,s,P).map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+    const ok=S.jnt&&S.jnt[o.d];
+    h+=ok?`<p class="small" style="margin-top:12px;color:var(--green)">Quedada guardada en tu plan.</p>`:`<button class="btn" data-a="jAccept">Apuntarlo en mi plan</button>`;
+    h+=`<button class="btn sec" style="margin-top:10px" data-a="jIcs">Añadir al calendario</button><button class="btn sec" style="margin-top:10px" data-a="jReply">Copiar respuesta para ${esc(n)}</button><button class="btn sec" style="margin-top:10px" data-a="closeSheet">Cerrar</button>`;
+    sheet(h);return;}
+  const str=W.sessions.some(s=>s.type==='strength'&&dayOf(s)===d);
+  h+=`<div class="alert" style="--c:var(--orange);margin-top:12px"><b>Ese día no te toca correr</b><p>${str?'Tienes fuerza. ':''}Puedes mover una sesión de esta semana a ese día:</p></div>`;
+  const op=jMoveOpts(W,d);
+  if(op.length)h+=`<div class="opts">${op.map(x=>`<button class="opt" data-a="jMove" data-id="${x.s.id}" data-v="${d}"><span>Mover ${esc(x.s.title.toLowerCase())} del ${DAYS[dayOf(x.s)].toLowerCase()}<br><small style="color:var(--${x.c});font-weight:500">${x.why}</small></span></button>`).join('')}</div>`;
+  else h+=`<p class="small" style="margin-top:8px">No queda ninguna sesión de carrera pendiente esta semana que se pueda mover. Si vas, que sea un rodaje muy suave y corto, o propón otro día.</p>`;
+  h+=`<button class="btn sec" style="margin-top:12px" data-a="closeSheet">Ahora no</button>`;
+  sheet(h);
+}
+
+function jIcs(o){
+  const D=parseISO(o.d),ymd=o.d.replace(/-/g,''),n=o.n||'compañero',L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//EntrenApp Run//ES','BEGIN:VEVENT','UID:'+ymd+'-'+Date.now()+'@entrenapp-run','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'')];
+  const ie=x=>String(x).replace(/[\\;,]/g,c=>'\\'+c).replace(/\n/g,'\\n');
+  if(o.h){const [hh,mm]=o.h.split(':').map(Number),st=new Date(D.getFullYear(),D.getMonth(),D.getDate(),hh,mm),en=new Date(st.getTime()+((+o.min||60)+20)*6e4),f=x=>iso(x).replace(/-/g,'')+'T'+String(x.getHours()).padStart(2,'0')+String(x.getMinutes()).padStart(2,'0')+'00';L.push('DTSTART:'+f(st),'DTEND:'+f(en));}
+  else L.push('DTSTART;VALUE=DATE:'+ymd,'DTEND;VALUE=DATE:'+iso(addD(D,1)).replace(/-/g,''));
+  L.push('SUMMARY:'+ie(o.mine?'Correr juntos':'Correr con '+n));if(o.l)L.push('LOCATION:'+ie(o.l));
+  L.push('DESCRIPTION:'+ie('Creado con EntrenApp Run.'),'END:VEVENT','END:VCALENDAR');
+  const blob=new Blob([L.join('\r\n')],{type:'text/calendar'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='correr-juntos.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+}
+
+function jInbox(){sheet(`<h3 style="font-size:20px">Tengo una invitación</h3><p class="small">Pega aquí el enlace que te han mandado.</p><textarea id="jIn" style="min-height:90px" placeholder="https://...#junt=..."></textarea><p class="small" id="jErr" style="color:var(--red)"></p><button class="btn" data-a="jOpen">Abrir invitación</button><button class="btn sec" style="margin-top:10px" data-a="closeSheet">Cancelar</button>`);}
+
+function jFromHash(){const o=invParse(location.hash);if(!o)return false;UI.inv=o;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}return true;}
+
+/* Acciones: devuelve true si la ha gestionado */
+async function jAction(A,b,id){
+  if(A==='jInv'){UI.jn={id,h:'',l:''};jInvSheet();}
+  else if(A==='jSend'){const s=findS(UI.jn.id),W=weekOfS(s),P=profile(S.answers),o=invOf(s,W,P,UI.jn.h,UI.jn.l),url=invURL(o);
+    const txt=`${S.answers.name?S.answers.name+' te invita':'Te invito'} a correr juntos el ${whenTxt(o)}. Abre el enlace y EntrenApp Run os dice cómo encajarlo en vuestros planes:`;
+    S.jnt=S.jnt||{};S.jnt[o.d]={n:'',h:o.h,l:o.l,sent:1};save();
+    let shared=false;if(navigator.share){try{await navigator.share({title:'Correr juntos',text:txt,url});shared=true;}catch(e){if(e&&e.name==='AbortError'){render(true);closeSheet();return true;}}}
+    if(!shared){const ok=await copyText(txt+' '+url);toast(ok?'Invitación copiada: pégala en WhatsApp':'No se pudo copiar');}
+    closeSheet();render(true);}
+  else if(A==='jAccept'){const o=UI.inv;S.jnt=S.jnt||{};S.jnt[o.d]={n:o.n||'',h:o.h,l:o.l};save();render(true);jRecvSheet();toast('Apuntado en tu plan');}
+  else if(A==='jMove'){const s=findS(id),v=+b.dataset.v,o=UI.inv;if(v===s.day)delete S.moves[s.id];else S.moves[s.id]=v;S.jnt=S.jnt||{};S.jnt[o.d]={n:o.n||'',h:o.h,l:o.l};save();render(true);jRecvSheet();toast('Sesión movida al '+DAYS[v].toLowerCase());}
+  else if(A==='jIcs'){jIcs(UI.inv);}
+  else if(A==='jIcsMine'){const s=findS(id),W=weekOfS(s),j=jntOf(W,s);jIcs({d:iso(sDate(W,s)),h:j.h,l:j.l,n:j.n,min:s.min,mine:!j.n});}
+  else if(A==='jCopyInv'){const ok=await copyText(invURL(UI.inv));toast(ok?'Enlace copiado':'No se pudo copiar');}
+  else if(A==='jReply'){const o=UI.inv,ok=await copyText(`Hecho, cuenta conmigo el ${whenTxt(o)}.`);toast(ok?'Respuesta copiada':'No se pudo copiar');}
+  else if(A==='jInbox'){jInbox();}
+  else if(A==='jOpen'){const o=invParse(document.getElementById('jIn').value);if(!o){document.getElementById('jErr').textContent='Ese enlace no es una invitación válida.';return true;}UI.inv=o;jRecvSheet();}
+  else if(A==='jDel'){const s=findS(id),W=weekOfS(s);delete S.jnt[iso(sDate(W,s))];save();render(true);}
+  else return false;
+  return true;
+}
 /* ========= Inicio ========= */
 {try{const raw=localStorage.getItem(KEY2)||localStorage.getItem(KEY),pv=localStorage.getItem(KAPPV);
   if(raw&&pv!==APPV){localStorage.setItem(KPREV,JSON.stringify({at:Date.now(),from:pv||'anterior',data:raw}));UI.updated=true;}
@@ -1694,7 +1835,10 @@ if(S.answers&&S.plan){UI.view='plan';UI.open=new Set([openWk()]);}
 else if(S.draft){UI.view='quiz';}
 else UI.view='welcome';
 if(!UI.open)UI.open=new Set();
+jFromHash();
 render();
+if(UI.inv)setTimeout(jRecvSheet,150);
+addEventListener('hashchange',()=>{if(jFromHash())jRecvSheet();});
 if(UI.updated&&S.answers)setTimeout(()=>toast('App actualizada. Tu progreso se ha conservado.'),400);
 initRemote();
 </script>
