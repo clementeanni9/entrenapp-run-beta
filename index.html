@@ -299,7 +299,7 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='3.4',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='3.4.1',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
 const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},savedAt:S.savedAt||0});
 const EMPTYX=()=>({extras:{},adj:[],rest:[],noAdj:{},lastAdj:null,jnt:{}});
@@ -531,8 +531,8 @@ function rwS(id,day,stage,isLong,P){
     zones:[zi(P,'easy')],reps:[],rpeExp:3.5,est:P.est,note:'El trote tiene que ser tan suave que puedas hablar. Si un día cuesta, repite la etapa la semana siguiente.'});
 }
 /* Fuerza */
-const EXS={A:[[['Sentadilla trasera con barra','main'],['Hip thrust con barra','main'],['Remo con barra','main']],[['Sentadilla búlgara con mancuernas','uni'],['Peso muerto rumano a una pierna con kettlebell','uni'],['Step-up al cajón con mancuernas','uni']],[['P','plyoA'],['Elevación de gemelo de pie a una pierna con mancuerna','calf'],['Plancha Copenhague','cop']]],
- B:[[['Peso muerto rumano con barra','main'],['Sentadilla goblet con kettlebell','main'],['Press de banca con mancuernas','main']],[['Zancada atrás con mancuernas','uni'],['Puente de glúteo a una pierna con mancuerna','uni'],['Curl nórdico','nord']],[['P','plyoB'],['Elevación de sóleo sentado con mancuernas sobre las rodillas','calf'],['Elevación de tibial con mancuerna entre los pies','tib']]]};
+const EXS={A:[[['Sentadilla trasera con barra','main'],['Hip thrust con barra','main'],['Remo con barra','main']],[['Sentadilla búlgara con mancuernas','uni'],['Peso muerto rumano a una pierna con kettlebell','uni'],['Step-up al cajón con mancuernas','uni']],[['P','plyoA'],['Sentadilla con press de mancuernas','main'],['Zancada cruzada por detrás con mancuernas','uni']]],
+ B:[[['Peso muerto rumano con barra','main'],['Sentadilla goblet con kettlebell','main'],['Press de banca con mancuernas','main']],[['Zancada atrás con mancuernas','uni'],['Puente de glúteo a una pierna con mancuerna','uni'],['Curl nórdico','nord']],[['P','plyoB'],['Sentadilla goblet con elevación de talones','main'],['Step-up con rodilla arriba y punta del pie arriba','uni']]]};
 const PLY={plyoA:{dev:'Pogo jumps',spec:'Saltos al cajón',taper:'Pogo jumps',no:'Plancha frontal',nd:'coreA'},plyoB:{dev:'Saltos laterales a una pierna',spec:'Drop jump desde cajón bajo',taper:'Saltos laterales a una pierna',no:'Suitcase carry con kettlebell',nd:'coreB'}};
 const DOSE={main:{base:'3 x 10',dev:'4 x 6',spec:'3 x 5, explosivo',taper:'2 x 5, ligero'},uni:{base:'3 x 10 por pierna',dev:'4 x 6 por pierna',spec:'3 x 5 por pierna, explosivo',taper:'2 x 5 por pierna, ligero'},
  calf:{base:'3 x 12, 3 s bajando',dev:'4 x 8, con carga',spec:'3 x 8, con carga',taper:'2 x 8, ligero'},tib:{base:'3 x 15',dev:'3 x 15',spec:'3 x 12',taper:'2 x 12'},cop:{base:'3 x 15 s por lado',dev:'3 x 20 s por lado',spec:'3 x 20 s por lado',taper:'2 x 15 s por lado'},
