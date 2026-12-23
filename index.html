@@ -59,6 +59,8 @@ h3{font-size:17px;font-weight:600;margin:0 0 8px}
 .count{text-align:right}
 .count b{display:block;font-family:-apple-system,"SF Pro Display",Inter,sans-serif;font-size:44px;line-height:1;color:var(--red);font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums}
 .count span{font-size:13px;color:var(--t2)}
+.hst{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin:-6px 0 2px}
+.wlh{display:inline-flex;align-items:center;gap:5px;min-height:44px;font-size:13px;color:var(--t1)}.wlh svg{color:var(--green)}.wlh.due{color:var(--blue);font-weight:600}.wlh.due svg{color:var(--blue)}
 /* segmented */
 .seg{display:flex;background:var(--s2);border-radius:12px;padding:2px;gap:2px}
 .seg button{flex:1;min-height:44px;border-radius:10px;font-size:15px;font-weight:500;color:var(--t1);transition:background .2s;padding:0 4px;line-height:1.15}
@@ -226,7 +228,8 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,#8E8E93 50%),l
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 .grab{width:36px;height:5px;border-radius:3px;background:var(--grab);margin:2px auto 12px}
 .sheet textarea{width:100%;min-height:120px;background:var(--s2);border:0;border-radius:12px;padding:12px;font-size:13px;font-family:ui-monospace,Menlo,monospace;color:var(--t1);resize:vertical}
-.toast{position:fixed;left:50%;bottom:calc(var(--sab) + 28px);transform:translateX(-50%);background:#2C2C2E;color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;z-index:80;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:fade .25s ease;max-width:90vw;text-align:center}
+@keyframes tfade{from{opacity:0}}
+.toast{position:fixed;left:50%;bottom:calc(var(--sab) + 28px);transform:translateX(-50%);background:#2C2C2E;color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;z-index:80;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:tfade .25s ease;width:max-content;max-width:90vw;text-align:center}
 .strat{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:15px;margin-top:6px}
 .strat b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .welcome p{color:var(--t3);margin:0 0 10px}
@@ -348,7 +351,7 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='5.15',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='5.16',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
 const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',wl:S.wl||newWL(),savedAt:S.savedAt||0});
 /* Check-in: frecuencia y respuestas por fecha. w = por lunes de la semana valorada; d = por día. Sobrevive a los cambios de plan */
@@ -1644,7 +1647,7 @@ function headerHTML(){
   const G=a.dist==='gen';
   const cnt=a.rec&&d<0?'<b style="color:var(--green)">✓</b><span>recuperado</span>':a.rec&&d>=0?`<b style="color:${PH.rec.c}">${Math.min(d+1,dayDiff(parseISO(a.rec.date),RACE))}</b><span>${d===0?'día':'días'} de recuperación</span>`:G?(d>=0?`<b>${d+1}</b><span>${d===0?'día':'días'} de bloque</span>`:'<b>0</b><span>'+(a.rec?'Recuperado':'Bloque terminado')+'</span>'):d>0?`<b>${d}</b><span>${d===1?'día':'días'} para la carrera</span>`:d===0?'<b>Hoy</b><span>es la carrera</span>':'<b>0</b><span>'+(S.log['w'+NW+'-race']?'Plan terminado':'Registra tu carrera')+'</span>';
   let rd='';try{const r=riskNow();if(r&&!recNow()&&r.items.length+(r.pain?1:0)>0){const c=r.lvl==='red'?'red':r.lvl==='orange'?'orange':'green';rd=`<button data-a="tab" data-v="res" aria-label="Estado de la carga" style="display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:12px;color:var(--t2)"><i style="width:10px;height:10px;border-radius:50%;background:var(--${c});display:inline-block"></i>Carga</button>`;}else if(r&&logsOf(S.plan,today0()).length)rd=recNow()?'':`<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--t2)"><i style="width:10px;height:10px;border-radius:50%;background:var(--green);display:inline-block"></i>Carga</span>`;}catch(e){}
-  return `<div class="hero"><div><div class="lt"><span class="logo"><span class="g">EntrenApp</span> <span class="r">Run</span></span></div><div class="sub">${esc(a.name)} · ${a.rec?'Recuperación de '+esc(a.rec.name)+' · hasta el '+fmtL(RACE):G?'Forma general · Bloque '+(+a.blk||1)+' · hasta el '+fmtL(RACE):esc(a.raceName)+' · '+DCFG[a.dist].lab+' · '+fmtL(RACE)}${dayDiff(today0(),startOf(a))>0?' · Empiezas el '+fmtD(startOf(a)):''}</div></div><div class="count">${cnt}${rd?'<div>'+rd+'</div>':''}</div></div>${gpHTML()}
+  return `<div class="hero"><div><div class="lt"><span class="logo"><span class="g">EntrenApp</span> <span class="r">Run</span></span></div><div class="sub">${esc(a.name)} · ${a.rec?'Recuperación de '+esc(a.rec.name)+' · hasta el '+fmtL(RACE):G?'Forma general · Bloque '+(+a.blk||1)+' · hasta el '+fmtL(RACE):esc(a.raceName)+' · '+DCFG[a.dist].lab+' · '+fmtL(RACE)}${dayDiff(today0(),startOf(a))>0?' · Empiezas el '+fmtD(startOf(a)):''}</div></div><div class="count">${cnt}</div></div>${(x=>x?`<div class="hst">${x}</div>`:'')(rd+wlHeadHTML())}${gpHTML()}
   <div class="tabs"><div class="seg" role="tablist">${[['plan','Plan'],['res','Resumen'],['prog','Progreso'],['ritmos','Ritmos']].map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" class="${UI.tab===k?'on':''}" data-a="tab" data-v="${k}">${l}${k==='res'&&needsAttention()?'<i class="dot" aria-label="Pendiente"></i>':''}</button>`).join('')}</div>${gearBtn()}</div>`;
 }
 function actionsHTML(){
@@ -1672,7 +1675,7 @@ function wlSeries(){const out={},ks=Object.keys(S.wl.w).concat(Object.keys(S.wl.
   for(let m=mondayOf(parseISO(ks[0])),end=mondayOf(today0());m<end;m=addD(m,7)){const v=wlAt(m);if(!v)continue;const B=base.slice(-8);v.n=B.length;v.mean=B.length?wlMean(B):null;v.bad=B.length>=3&&wlBad(v.sum,B,2);if(!v.bad)base.push(v.sum);out[iso(m)]=v;}
   return out;}
 const wlMon=()=>addD(mondayOf(today0()),-7);
-function wlDue(){if(!S.plan||S.wl.f==='n'||UI.wlSkip===iso(today0()))return null;const cw=curWeek(),t=today0();if(cw<1||cw>NW)return null;
+function wlDue(all){if(!S.plan||S.wl.f==='n'||!all&&UI.wlSkip===iso(today0()))return null;const cw=curWeek(),t=today0();if(cw<1||cw>NW)return null;
   if(S.wl.f==='d')return S.wl.d[iso(t)]?null:'d';
   return (t.getDay()+6)%7<=2&&!S.wl.w[iso(wlMon())]?'w':null;}
 /* Semana en la que se puede actuar: la actual si aún no hay nada registrado; si no, la siguiente */
@@ -1720,7 +1723,7 @@ function wlDayDo(p,o){
   else if(o==='move'&&p.mv){const {s,to}=p.mv;u.q=p.mv.adj;u.mv=[s.id,S.moves[s.id],to];if(to===s.day)delete S.moves[s.id];else S.moves[s.id]=to;u.msg=`${s.type==='test'?'Movido':'Movida'} al ${DAYS[to].toLowerCase()}. ${u.q.length?'Hoy queda la fuerza, más ligera.':'Hoy, a recuperar.'}`;}
   else if(o==='rest'){u.sk=p.ids.map(id=>[id,(S.dismiss||{})[id]]);p.ids.forEach(id=>{S.log[id]={st:'skip',date:iso(today0())};S.dismiss[id]=1;});u.msg='Buena decisión. El descanso es parte del plan.';}
   else u.msg='Perfecto. Empieza tranquilo y decide a los 10 minutos.';
-  S.adj.push(...u.q);UI.wlAcc=u;UI.wlDone=null;wlKeep(u);rebuild();save();render(true);}
+  S.adj.push(...u.q);UI.wlAcc=u;wlKeep(u);rebuild();save();render(true);}
 function wlProps(){
   const out=[];if(!S.plan||S.wl.f==='n'||recNow())return out;const cw=curWeek();if(cw<1||cw>NW)return out;
   const dis=S.dismiss||{},t=today0(),has=(w,k)=>S.adj.some(x=>x.w===w&&x.k===k);
@@ -1754,12 +1757,12 @@ function wlEdMsg(f,m){
   if(!m.back)return wlMsg(f);
   if(f==='w')return 'Tu plan vuelve a como estaba antes del ajuste. '+(more?'Aquí tienes la propuesta con tus respuestas nuevas.':'');
   return `La sesión de hoy vuelve a ser la del plan: ${m.back}. `+(more?'Elige otra vez qué te viene bien hoy.':'');}
-/* El check-in ya respondido se puede modificar todo el día (o hasta el domingo, si es semanal) */
-function wlRowHTML(){const f=S.wl.f,cw=S.plan?curWeek():0;if(f==='n'||cw<1||cw>NW||!S.wl[f][wlK(f)])return '';
-  return `<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 10px 10px 16px"><div style="font-size:15px;line-height:1.3"><b>${f==='d'?'Check-in de hoy':'Check-in de la semana'}</b><div style="font-size:13px;color:var(--t2)">Respondido</div></div><button class="btn sec" style="width:auto;min-height:44px;font-size:15px;padding:0 16px;margin:0;flex:none" data-a="wlEdit" data-f="${f}">Modificar</button></div>`;}
+/* Estado del check-in en la cabecera: azul si falta responder (y el cuestionario no está a la vista), verde si ya está. Al tocarlo se responde o se modifica */
+const wlDone=()=>{const f=S.wl.f,cw=S.plan?curWeek():0;return f!=='n'&&cw>=1&&cw<=NW&&!!S.wl[f][wlK(f)];};
+function wlHeadHTML(){const ok=wlDone();if(!ok&&(!wlDue(true)||UI.tab==='plan'&&wlDue()))return '';
+  return `<button class="wlh${ok?'':' due'}" data-a="wlHead" aria-label="${ok?'Check-in respondido. Modificar':'Hacer check-in'}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h1m16 0h1M5.6 10.6l.7.7m12.1-.7-.7.7M8 17a4 4 0 0 1 8 0M3 21h18M12 9V3M9 6l3-3 3 3"/></svg>${ok?'Check-in':'Hacer check-in'}</button>`;}
 function wlHTML(){
-  if(UI.wlDone)return `<div class="alert" style="--c:var(--green)"><b>${UI.wlMod?'Check-in actualizado':'Check-in guardado'}</b><p>${esc((UI.wlMod?wlEdMsg(UI.wlDone,UI.wlMod):wlMsg(UI.wlDone)).trim())}</p><div class="row" style="margin-top:10px"><button class="btn sec" style="min-height:44px;font-size:15px" data-a="wlEdit">Modificar</button><button class="btn sec" style="min-height:44px;font-size:15px" data-a="wlBye">Entendido</button></div></div>`+wlPropHTML();
-  const f=UI.wlForce||wlDue(),ed=!!UI.wlForce;if(!f)return wlRowHTML()+wlPropHTML();
+  const f=UI.wlForce||wlDue(),ed=!!UI.wlForce;if(!f)return wlPropHTML();
   const v=UI.wl||(UI.wl={}),n=WQ.filter(q=>v[q[0]]).length,col=x=>x<=2?'#30D158':x<=4?'#FFD60A':x<=5?'#FF9F0A':'#FF453A';
   return `<div class="card" id="wlc"><h3>${ed?(f==='d'?'Modifica tu check-in de hoy':'Modifica tu check-in de la semana'):f==='d'?'¿Cómo llegas hoy?':'¿Cómo fue tu semana?'}</h3><p class="small">${ed?'Tus respuestas ya están marcadas. Cambia solo la que haga falta.':f==='d'?'Mejor al levantarte, antes de entrenar.':`Del ${fmtD(wlMon())} al ${fmtD(addD(wlMon(),6))}. Mejor por la mañana, antes de entrenar.`}</p>`+
     WQ.map(([k,l,a,z])=>`<div style="margin-top:12px"><div style="font-size:15px;font-weight:600;margin-bottom:6px">${l}</div><div class="rpe" style="grid-template-columns:repeat(7,1fr)" role="radiogroup" aria-label="${l}, de 1 ${a.toLowerCase()} a 7 ${z.toLowerCase()}">${[1,2,3,4,5,6,7].map(x=>`<button style="--c:${col(x)}" class="${v[k]===x?'on':''}" role="radio" aria-checked="${v[k]===x}" data-a="wlSet" data-k="${k}" data-v="${x}">${x}</button>`).join('')}</div><div class="small" style="display:flex;justify-content:space-between;margin-top:3px;font-size:12px"><span>${a}</span><span>${z}</span></div></div>`).join('')+
@@ -1767,20 +1770,23 @@ function wlHTML(){
 function wlAction(A,b){
   if(A==='wlSet'){(UI.wl=UI.wl||{})[b.dataset.k]=+b.dataset.v;render(true);}
   else if(A==='wlSave'){const v=UI.wl||{},f=b.dataset.f;if(WQ.some(q=>!v[q[0]]))return true;const n={s:v.s,f:v.f,d:v.d,e:v.e};
-    if(UI.wlForce)UI.wlMod=wlModify(f,n);else{S.wl[f][wlK(f)]=n;UI.wlMod=null;}
-    UI.wl=null;UI.wlForce=null;UI.wlDone=f;save();render(true);}
-  else if(A==='wlEdit'){const f=b.dataset.f||UI.wlDone;UI.wl=Object.assign({},S.wl[f][wlK(f)]);UI.wlForce=f;UI.wlDone=null;render(true);}
+    let m=null;if(UI.wlForce)m=wlModify(f,n);else S.wl[f][wlK(f)]=n;
+    UI.wl=null;UI.wlForce=null;save();render(true);window.scrollTo(0,0);
+    /* Si hay una propuesta, su tarjeta ya lo explica; si no, un mensaje que se va solo */
+    if(m||!wlProps().length){const t=(m?wlEdMsg(f,m):wlMsg(f)).trim();toast(t,Math.max(3000,t.length*60));}}
+  else if(A==='wlHead'){const f=S.wl.f,ok=wlDone(),go=UI.tab!=='plan';UI.tab='plan';
+    if(ok){UI.wl=Object.assign({},S.wl[f][wlK(f)]);UI.wlForce=f;}else UI.wlSkip=null;
+    render(!go);window.scrollTo(0,0);}
   else if(A==='wlCancel'){UI.wl=null;UI.wlForce=null;render(true);}
-  else if(A==='wlBye'){UI.wlDone=null;render(true);}
-  else if(A==='wlSkip'){UI.wlSkip=iso(today0());UI.wl=null;UI.wlForce=null;render(true);}
-  else if(A==='wlFreq'){S.wl.f=b.dataset.v;UI.wl=UI.wlDone=UI.wlForce=UI.wlSkip=null;save();render(true);}
-  else if(A==='wlOk'||A==='wlNo'){const p=wlProps().find(x=>x.key===b.dataset.k);if(p){S.dismiss[p.key]=1;UI.wlDone=null;if(A==='wlOk'){const q=[].concat(p.adj);S.adj.push(...q);UI.wlAcc={key:p.key,q};wlKeep(UI.wlAcc);rebuild();}save();}render(true);}
+  else if(A==='wlSkip'){UI.wlSkip=iso(today0());UI.wl=null;UI.wlForce=null;render(true);window.scrollTo(0,0);}
+  else if(A==='wlFreq'){S.wl.f=b.dataset.v;UI.wl=UI.wlForce=UI.wlSkip=null;save();render(true);}
+  else if(A==='wlOk'||A==='wlNo'){const p=wlProps().find(x=>x.key===b.dataset.k);if(p){S.dismiss[p.key]=1;if(A==='wlOk'){const q=[].concat(p.adj);S.adj.push(...q);UI.wlAcc={key:p.key,q};wlKeep(UI.wlAcc);rebuild();}save();}render(true);}
   else if(A==='wlDay'){const p=wlProps().find(x=>x.key===b.dataset.k);if(p)wlDayDo(p,b.dataset.v);else render(true);}
   else if(A==='wlUndo'){const u=UI.wlAcc;UI.wlAcc=null;if(u){wlRevert(u);rebuild();save();}render(true);}
   else if(A==='wlAccOk'){UI.wlAcc=null;render(true);}
   else return false;return true;}
 /* Si la app quedó abierta de un día para otro, refresca al volver */
-let wlDay=iso(today0());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&iso(today0())!==wlDay){wlDay=iso(today0());UI.wl=UI.wlDone=UI.wlForce=UI.wlAcc=null;if(S.answers&&UI.view==='plan'&&!UI.lf&&!document.querySelector('.sheet'))render(true);}});
+let wlDay=iso(today0());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&iso(today0())!==wlDay){wlDay=iso(today0());UI.wl=UI.wlForce=UI.wlAcc=null;if(S.answers&&UI.view==='plan'&&!UI.lf&&!document.querySelector('.sheet'))render(true);}});
 
 /* ========= Avisos (notificaciones push) ========= */
 const PUSH_API='https://entrenapp-avisos.clementeanni.workers.dev';
@@ -1949,7 +1955,7 @@ function render(keep){
 }
 
 /* ========= Hojas y avisos ========= */
-function toast(t){const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200);}
+function toast(t,ms){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);d.onclick=()=>d.remove();setTimeout(()=>d.remove(),ms||2200);}
 function sheet(html){document.getElementById('layer').innerHTML=`<div class="ovl" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;}
 function fzSheet(){const f=UI.fz,o=(k,opts)=>`<div class="seg" role="radiogroup" style="margin-bottom:14px">`+opts.map(([v,l])=>`<button type="button" role="radio" aria-checked="${String(f[k])===String(v)}" class="${String(f[k])===String(v)?'on':''}" data-a="fzSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')+'</div>';
   const M=[['g','Gimnasio'],['m','Mancuernas o kettlebell'],['b','Bandas largas o TRX'],['p','Solo peso corporal']];
