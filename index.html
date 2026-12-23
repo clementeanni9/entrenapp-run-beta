@@ -360,7 +360,7 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='5.18',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='5.19',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
 const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',wl:S.wl||newWL(),savedAt:S.savedAt||0});
 /* Check-in: frecuencia y respuestas por fecha. w = por lunes de la semana valorada; d = por día. Sobrevive a los cambios de plan */
@@ -1814,10 +1814,10 @@ function wlEdMsg(f,m){
   if(!m.back)return wlMsg(f);
   if(f==='w')return 'Tu plan vuelve a como estaba antes del ajuste. '+(more?'Aquí tienes la propuesta con tus respuestas nuevas.':'');
   return `La sesión de hoy vuelve a ser la del plan: ${m.back}. `+(more?'Elige otra vez qué te viene bien hoy.':'');}
-/* Estado del check-in en la cabecera: azul si falta responder (y el cuestionario no está a la vista), verde si ya está. Al tocarlo se responde o se modifica */
+/* Estado del check-in en la cabecera: azul si falta responder, verde si ya está. Un toque abre el cuestionario y otro lo cierra */
 const wlDone=()=>{const f=S.wl.f,cw=S.plan?curWeek():0;return f!=='n'&&cw>=1&&cw<=NW&&!!S.wl[f][wlK(f)];};
-function wlHeadHTML(){const ok=wlDone();if(!ok&&(!wlDue(true)||UI.tab==='plan'&&wlDue()))return '';
-  return `<button class="wlh${ok?'':' due'}" data-a="wlHead" aria-label="${ok?'Check-in respondido. Modificar':'Hacer check-in'}">${SUNI}${ok?'Check-in':'Hacer check-in'}</button>`;}
+function wlHeadHTML(){const ok=wlDone();if(!ok&&!wlDue(true))return '';
+  return `<button class="wlh${ok?'':' due'}" data-a="wlHead" aria-expanded="${UI.tab==='plan'&&!!(UI.wlForce||wlDue())}" aria-label="${ok?'Check-in respondido. Modificar':'Hacer check-in'}">${SUNI}${ok?'Check-in':'Hacer check-in'}</button>`;}
 function wlHTML(){
   const f=UI.wlForce||wlDue(),ed=!!UI.wlForce;if(!f)return wlPropHTML();
   const v=UI.wl||(UI.wl={}),n=WQ.filter(q=>v[q[0]]).length,col=x=>x<=2?'#30D158':x<=4?'#FFD60A':x<=5?'#FF9F0A':'#FF453A';
@@ -1831,8 +1831,9 @@ function wlAction(A,b){
     UI.wl=null;UI.wlForce=null;save();render(true);window.scrollTo(0,0);
     /* Si hay una propuesta, su tarjeta ya lo explica; si no, un mensaje que se va solo */
     if(m||!wlProps().length){const t=(m?wlEdMsg(f,m):wlMsg(f)).trim();toast(t,Math.max(3000,t.length*60));}}
-  else if(A==='wlHead'){const f=S.wl.f,ok=wlDone(),go=UI.tab!=='plan';UI.tab='plan';
-    if(ok){UI.wl=Object.assign({},S.wl[f][wlK(f)]);UI.wlForce=f;}else UI.wlSkip=null;
+  else if(A==='wlHead'){const f=S.wl.f,ok=wlDone(),go=UI.tab!=='plan',open=!go&&!!(UI.wlForce||wlDue());UI.tab='plan';
+    if(open){if(UI.wlForce){UI.wl=null;UI.wlForce=null;}else UI.wlSkip=iso(today0());} /* sin responder, lo ya marcado se conserva */
+    else if(ok){UI.wl=Object.assign({},S.wl[f][wlK(f)]);UI.wlForce=f;}else UI.wlSkip=null;
     render(!go);window.scrollTo(0,0);}
   else if(A==='wlCancel'){UI.wl=null;UI.wlForce=null;render(true);}
   else if(A==='wlSkip'){UI.wlSkip=iso(today0());UI.wl=null;UI.wlForce=null;render(true);window.scrollTo(0,0);}
