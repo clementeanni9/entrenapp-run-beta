@@ -61,6 +61,8 @@ h3{font-size:17px;font-weight:600;margin:0 0 8px}
 .count span{font-size:13px;color:var(--t2)}
 .hst{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin:-6px 0 2px}
 .wlh{display:inline-flex;align-items:center;gap:5px;min-height:44px;font-size:13px;color:var(--t1)}.wlh svg{color:var(--green)}.wlh.due{color:var(--blue);font-weight:600}.wlh.due svg{color:var(--blue)}
+.ldot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.ldr{display:flex;justify-content:space-between;font-size:15px;margin-top:14px}.ldb{height:10px;border-radius:5px;background:var(--s2);margin-top:6px;overflow:hidden}.ldb i{display:block;height:100%;border-radius:5px}
 /* segmented */
 .seg{display:flex;background:var(--s2);border-radius:12px;padding:2px;gap:2px}
 .seg button{flex:1;min-height:44px;border-radius:10px;font-size:15px;font-weight:500;color:var(--t1);transition:background .2s;padding:0 4px;line-height:1.15}
@@ -351,7 +353,7 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='5.16',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='5.17',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
 const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',wl:S.wl||newWL(),savedAt:S.savedAt||0});
 /* Check-in: frecuencia y respuestas por fecha. w = por lunes de la semana valorada; d = por día. Sobrevive a los cambios de plan */
@@ -1053,7 +1055,7 @@ function riskState(weeks,a,date){
   const logs=logsOf(weeks,date),recent=logs.filter(x=>dayDiff(x.d,date)<7),hasRecent=recent.length>0;
   if(hasRecent){
     const r=Math.max(A.rk,A.rl),rp=Math.max(Pl.rk,Pl.rl);
-    if(r>1.3&&r>rp+.05){const l=r>1.5?'red':'orange';up(l);items.push({k:'acwr',l,t:`En los últimos 7 días has corrido ${nf(A.ak,1)} km; tu media semanal de las 4 últimas semanas es de ${nf(A.ck,1)} km. ACWR ${nf(A.rk,2)} en km y ${nf(A.rl,2)} en carga (zona segura: 0,8-1,3).`});}
+    if(r>1.3&&r>rp+.05){const l=r>1.5?'red':'orange';up(l);items.push({k:'acwr',l,t:`En los últimos 7 días has corrido ${nf(A.ak,1)} km; tu media semanal de las 4 últimas semanas es de ${nf(A.ck,1)} km. ACWR ${nf(A.rk,2)} en km y ${nf(A.rl,2)} en carga (rango de referencia: 0,8-1,3).`});}
     if(A.pk>=10){const inc=A.ak/A.pk-1,pinc=Pl.pk>0?Pl.ak/Pl.pk-1:0;if(inc>.15&&inc>pinc+.05){const l=inc>.3?'red':'orange';up(l);items.push({k:'wk',l,t:`Has corrido ${nf(A.ak,1)} km en 7 días frente a ${nf(A.pk,1)} km en los 7 anteriores: +${Math.round(inc*100)} %.`});}}
     recent.forEach(x=>{if(!RUNT.has(x.s.type)||!x.s.km||x.s.type==='extra')return;const k=lkm(x.s,x.l);if(k>x.s.km*1.5&&k-x.s.km>=2){up('orange');items.push({k:'ses',l:'orange',t:`${x.s.title} del ${fmtD(x.d)}: ${nf(k,1)} km de ${nf(x.s.km,1)} previstos (+${Math.round((k/x.s.km-1)*100)} %).`});}});
     recent.forEach(x=>{if(x.s.type!=='long')return;const k=lkm(x.s,x.l);if(k<=(x.s.km||0)+.3)return;
@@ -1642,11 +1644,29 @@ function avisosHTML(){
   h+=`<div class="foot">Tus respuestas, tu dolor y tu RPE se quedan en este dispositivo. Para avisarte solo se envían la fecha y el nombre de tus sesiones, y si ya respondiste el check-in.${/Android/.test(navigator.userAgent)&&on?' Si no te llegan, quita Chrome del ahorro de batería.':''}</div>`;
   return sSub('Avisos y check-in',h);
 }
+/* Al tocar "Carga": cómo vas, por qué y qué hacer. Compara con la propia media de 4 semanas; sin ACWR a la vista, porque su valor para predecir lesiones es discutido */
+function loadSheet(){
+  const r=riskNow();if(!r)return;const t=today0(),cw=curWeek(),A=r.A,al=riskAlerts(),pend=al.some(x=>x.kind==='load'||x.kind==='pain'),B=[];
+  const dot=c=>`<i class="ldot" style="background:var(--${c})"></i>`,head=(c,x)=>`<h3 style="font-size:20px;display:flex;align-items:center;gap:9px;margin-bottom:0">${dot(c)}<span>${x}</span></h3>`,para=x=>`<p style="margin:12px 0 0;font-size:15px;line-height:1.4">${x}</p>`;
+  const bars=(c,a,b,u)=>{const m=Math.max(a,b,1)*1.05,row=(l,v,k)=>`<div class="ldr"><span>${l}</span><b>${nf(v,1)} ${u}</b></div><div class="ldb"><i style="width:${Math.round(v/m*100)}%;background:${k}"></i></div>`;return row('Últimos 7 días',a,`var(--${c})`)+row('Tu media semanal',b,'var(--t2)');};
+  if(r.pain)B.push(head(r.pain.l,r.pain.l==='red'?'Hoy lo primero es tu dolor':'Tu cuerpo pide bajar un punto')+para(esc(r.pain.t)));
+  if(r.items.length){
+    const l=r.items.some(x=>x.l==='red')?'red':'orange',ac=r.items.some(x=>x.k==='acwr'),up=A.ak>A.ck*1.1,why=r.items.filter(x=>x.k!=='acwr'&&!(x.k==='wk'&&up)).map(x=>para(esc(x.t))).join('');
+    B.push(head(l,l==='red'?'Subiste mucho más rápido de lo previsto':'Subiste más rápido de lo previsto')+(up?bars(l,A.ak,A.ck,'km'):'')+(ac&&A.rl>A.rk+.1&&A.rl>1.3?para(`${up?'También subió':'Tus km van parejos. Lo que subió es'} el esfuerzo de tus sesiones (duración por RPE): un ${Math.round((A.rl-1)*100)} % sobre tu media.`):'')+why+(pend&&!r.pain?para(cw+1<PB.TS?(l==='red'?'Bajar la carga la semana que viene te ayuda a asimilar lo que hiciste.':'Mantener el volumen la semana que viene te ayuda a asimilar lo que hiciste.'):'Hacer suave lo que queda de semana te ayuda a llegar descansado.'):''));}
+  else if(!r.pain){const rec=logsOf(S.plan,t).some(x=>dayDiff(x.d,t)<7),ini=r.low&&cw<=2,low=r.low&&!ini,PL=low?acwrAt(seriesOf(S.plan,S.answers,{plan:true}),baseOf(S.answers,S.plan),t):null,prev=PL&&A.rk>=PL.rk-.1;
+    B.push(!rec?head('green','Registra tus sesiones')+para('En los últimos 7 días no hay sesiones hechas en tu registro. Con ellas, aquí ves cómo va tu carga.')
+      :ini?head('green','Estás empezando')+para('Tu media todavía se está formando. Registra tus sesiones y en un par de semanas la comparación será más precisa.')
+      :head('green',low?'Días más livianos':'Vas a buen ritmo')+bars('green',A.ak,A.ck,'km')+para(prev?'Estos días bajan, tal como estaba previsto en tu plan. Es parte del entrenamiento.':low?'Estás corriendo menos que tu media. Retoma el plan de forma progresiva, sin compensar lo anterior.':Math.max(A.rk,A.rl)>1.3?'Estos días suben, tal como estaba previsto en tu plan. Sigue con las sesiones de esta semana.':'Tu cuerpo se está adaptando. Sigue con el plan de esta semana.'));}
+  if((r.items.length||r.pain)&&!pend)B.push(para('Ya respondiste a la propuesta de la app sobre esto.'));
+  /* De dónde salen los números cuando no son solo registro */
+  let miss=false;S.plan.forEach(W=>W.sessions.forEach(q=>{if(S.log[q.id]||q.optional||q.extra||!RUNT.has(q.type))return;const n=dayDiff(dDate(W.n,dayOf(q)),t);if(n>=0&&n<28)miss=true;}));
+  const N=[dayDiff(START,t)<27&&'Tu media usa también los km semanales que indicaste al empezar.',miss&&'Las sesiones sin registrar cuentan como hechas.'].filter(Boolean);
+  sheet(B.join('<div style="height:20px"></div>')+(N.length&&/class="ldb"/.test(B.join(''))?`<p class="small" style="margin-top:12px">${N.join(' ')}</p>`:'')+`<button class="btn${pend?'':' sec'}" style="margin-top:18px" data-a="loadGo" data-v="${pend?'res':'prog'}">${pend?'Ver propuesta':'Ver mi evolución'}</button><button class="btn sec" style="margin-top:8px" data-a="closeSheet">Cerrar</button>`);}
 function headerHTML(){
   const d=dayDiff(today0(),RACE),a=S.answers;
   const G=a.dist==='gen';
   const cnt=a.rec&&d<0?'<b style="color:var(--green)">✓</b><span>recuperado</span>':a.rec&&d>=0?`<b style="color:${PH.rec.c}">${Math.min(d+1,dayDiff(parseISO(a.rec.date),RACE))}</b><span>${d===0?'día':'días'} de recuperación</span>`:G?(d>=0?`<b>${d+1}</b><span>${d===0?'día':'días'} de bloque</span>`:'<b>0</b><span>'+(a.rec?'Recuperado':'Bloque terminado')+'</span>'):d>0?`<b>${d}</b><span>${d===1?'día':'días'} para la carrera</span>`:d===0?'<b>Hoy</b><span>es la carrera</span>':'<b>0</b><span>'+(S.log['w'+NW+'-race']?'Plan terminado':'Registra tu carrera')+'</span>';
-  let rd='';try{const r=riskNow();if(r&&!recNow()&&r.items.length+(r.pain?1:0)>0){const c=r.lvl==='red'?'red':r.lvl==='orange'?'orange':'green';rd=`<button data-a="tab" data-v="res" aria-label="Estado de la carga" style="display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:12px;color:var(--t2)"><i style="width:10px;height:10px;border-radius:50%;background:var(--${c});display:inline-block"></i>Carga</button>`;}else if(r&&logsOf(S.plan,today0()).length)rd=recNow()?'':`<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--t2)"><i style="width:10px;height:10px;border-radius:50%;background:var(--green);display:inline-block"></i>Carga</span>`;}catch(e){}
+  let rd='';try{const r=riskNow();if(r&&!recNow()&&(r.items.length||r.pain||logsOf(S.plan,today0()).length))rd=`<button class="wlh" data-a="loadInfo" aria-label="Carga: ${r.lvl==='red'?'rojo':r.lvl==='orange'?'naranja':'verde'}. Ver detalle"><i class="ldot" style="background:var(--${LVORD[r.lvl]?r.lvl:'green'})"></i>Carga</button>`;}catch(e){}
   return `<div class="hero"><div><div class="lt"><span class="logo"><span class="g">EntrenApp</span> <span class="r">Run</span></span></div><div class="sub">${esc(a.name)} · ${a.rec?'Recuperación de '+esc(a.rec.name)+' · hasta el '+fmtL(RACE):G?'Forma general · Bloque '+(+a.blk||1)+' · hasta el '+fmtL(RACE):esc(a.raceName)+' · '+DCFG[a.dist].lab+' · '+fmtL(RACE)}${dayDiff(today0(),startOf(a))>0?' · Empiezas el '+fmtD(startOf(a)):''}</div></div><div class="count">${cnt}</div></div>${(x=>x?`<div class="hst">${x}</div>`:'')(rd+wlHeadHTML())}${gpHTML()}
   <div class="tabs"><div class="seg" role="tablist">${[['plan','Plan'],['res','Resumen'],['prog','Progreso'],['ritmos','Ritmos']].map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" class="${UI.tab===k?'on':''}" data-a="tab" data-v="${k}">${l}${k==='res'&&needsAttention()?'<i class="dot" aria-label="Pendiente"></i>':''}</button>`).join('')}</div>${gearBtn()}</div>`;
 }
@@ -1903,7 +1923,7 @@ function progTab(){
   <div class="stat"><div class="k">RPE medio rodajes suaves</div><div class="v" style="color:${eC}">${p.eAvg==null?'-':nf(p.eAvg,1)}</div><div class="d">Ideal entre 3 y 4</div></div>
   <div class="stat"><div class="k">Sesiones hechas</div><div class="v">${p.doneN}</div><div class="d">en total</div></div>
   <div class="stat"><div class="k">Carga de esta semana</div><div class="v">${Math.round(p.ws[ci].load)}</div><div class="d">prevista ${Math.round(p.ws[ci].plan)} UA</div></div>
-  ${(()=>{const r=riskNow();if(!r)return '';const c=x=>x>1.5?'#FF453A':x>1.3?'#FF9F0A':x<.8&&x>0?'#64D2FF':'#30D158';return `<div class="stat"><div class="k">ACWR en km</div><div class="v" style="color:${c(r.A.rk)}">${nf(r.A.rk,2)}</div><div class="d">${nf(r.A.ak,1)} km en 7 días · media ${nf(r.A.ck,1)}</div></div><div class="stat"><div class="k">ACWR en carga</div><div class="v" style="color:${c(r.A.rl)}">${nf(r.A.rl,2)}</div><div class="d">Zona segura: 0,8-1,3</div></div>`;})()}</div>`;
+  ${(()=>{const r=riskNow();if(!r)return '';const c=x=>x>1.5?'#FF453A':x>1.3?'#FF9F0A':x<.8&&x>0?'#64D2FF':'#30D158';return `<div class="stat"><div class="k">ACWR en km</div><div class="v" style="color:${c(r.A.rk)}">${nf(r.A.rk,2)}</div><div class="d">${nf(r.A.ak,1)} km en 7 días · media ${nf(r.A.ck,1)}</div></div><div class="stat"><div class="k">ACWR en carga</div><div class="v" style="color:${c(r.A.rl)}">${nf(r.A.rl,2)}</div><div class="d">Rango de referencia: 0,8-1,3</div></div>`;})()}</div>`;
   if(p.paceP){const P=profile(S.answers);h+=p.paceP.k==='fast'?`<div class="alert" style="--c:var(--blue)"><b>Tus rodajes suaves salen más rápidos</b><p>En tus 3 últimos rodajes suaves has ido a ${mmss(p.paceP.avg)} /km de media con RPE 4 o menos, por debajo de tu rango (${pr(P.pace.easy)}). Propuesta: actualizar tus ritmos como si hubieras hecho un 5K en ${hms(p.paceP.T5)}.</p><div class="row" style="margin-top:10px"><button class="btn" style="min-height:44px;font-size:15px" data-a="paceUp" data-v="${p.paceP.T5}">Actualizar ritmos</button></div></div>`:`<div class="alert" style="--c:var(--yellow)"><b>Tus rodajes suaves salen lentos y duros</b><p>${mmss(p.paceP.avg)} /km de media con RPE 5 o más. El ritmo suave es un techo, no un objetivo: si cuesta, ve más lento. Revisa el sueño y la carga.</p></div>`;}
   {const ws=S.plan;const real=p.ws.map((x,i)=>i<=ci?x.km:null),plan=ws.map(W=>W.vol);
    h+=lineChart('Km semanales: reales frente a previstos',[{n:'Reales',c:'#30D158',bar:1,v:real},{n:'Previstos',c:'#8E8E93',v:plan}],{});
@@ -2606,6 +2626,8 @@ document.addEventListener('click',async e=>{
   else if(A==='copy'){const t=planText();const ok=await copyText(t);if(ok)toast('Plan copiado al portapapeles');else sheet(`<h3>Copiar plan</h3><p class="small">Tu navegador no permite copiar directamente. Mantén pulsado el texto, selecciona todo y copia.</p><textarea readonly style="min-height:50vh">${esc(t)}</textarea><button class="btn sec" style="margin-top:10px" data-a="closeSheet">Cerrar</button>`);}
   else if(A==='backup')backupSheet();
   else if(A==='closeSheet')closeSheet();
+  else if(A==='loadInfo')loadSheet();
+  else if(A==='loadGo'){closeSheet();UI.tab=b.dataset.v;render();window.scrollTo(0,0);}
   else if(A==='fzOpen'){const a=S.answers||{};UI.fz={strDays:a.strDays==null||a.strDays===''?2:+a.strDays,strMin:[20,30,45,60].includes(+a.strMin)?+a.strMin:45,strMat:Array.isArray(a.strMat)?a.strMat.slice():[]};fzSheet();}
   else if(A==='fzSet'){UI.fz[b.dataset.k]=+b.dataset.v;fzSheet();}
   else if(A==='fzTog'){const m=UI.fz.strMat,v=b.dataset.v,i=m.indexOf(v);if(i>=0)m.splice(i,1);else m.push(v);fzSheet();}
