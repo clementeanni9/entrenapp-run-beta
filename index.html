@@ -360,7 +360,7 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='5.19',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='5.20',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
 const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',wl:S.wl||newWL(),savedAt:S.savedAt||0});
 /* Check-in: frecuencia y respuestas por fecha. w = por lunes de la semana valorada; d = por día. Sobrevive a los cambios de plan */
@@ -2729,12 +2729,17 @@ document.addEventListener('change',async e=>{
 /* ========= Correr juntos ========= */
 /* Sin servidor: la invitación viaja dentro del enlace (#junt=...). Cada uno conserva sus datos en su móvil. */
 const HARD=new Set(['quality','test','race']);
-function b64e(o){const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function b64d(t){t=String(t).replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return JSON.parse(new TextDecoder().decode(u));}
 /* Enlace corto (v2): números en claro y textos con las frases habituales abreviadas. Si algo no entra tal cual, se usa el formato largo de siempre. */
 const JT=['easy','long','quality','test','rw','race','act','extra'],JW=['","Al final: 6 progresivos de 80 m (acelera hasta RPE 8, relajado; vuelve caminando)"],[["',' km a ritmo suave',' km a ritmo de tirada larga','["Rodaje suave + progresivos",["',' min trote suave"],[["','easy","Suave",','["Tirada larga",["','"],[["long","Tirada larga",',', recuperación ',' a ritmo ',' s subiendo una cuesta del 5-8 % a esfuerzo fuerte","Recuperación: bajar trotando muy suave"],[["int","Cuesta"]]]',']]]','hm","Ritmo ','["Fartlek",["6 x 1 min vivo (ritmo umbral) / 1','thr","Umbral",',' min trotando + 1 min caminando)"],[["','",["','5 km al ritmo más rápido que puedas sostener de forma uniforme","Empieza controlado los 2 primeros km y aprieta el último',' min muy suaves","Opcional: 3 progresivos cortos"],[["','int","Series",','["Caminar y trotar · etapa ','["Ritmo ',' km con la estrategia por tramos"],[["','"],[["',' min',' km']; /* no cambiar el orden ni los textos: los enlaces ya enviados dependen de esta lista */
 const JWO=JW.map((w,i)=>i).sort((a,b)=>JW[b].length-JW[a].length),jch=i=>String.fromCharCode(i<8?i+1:i+6);
-function jTx(t){t=JSON.stringify(t);if(/[\x00-\x1f]/.test(t))throw 0;JWO.forEach(i=>{t=t.split(JW[i]).join(jch(i));});const b=new TextEncoder().encode(t);let s='';b.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+/* Enlace v3: solo letras y números. WhatsApp puede cortar o tachar los enlaces con ~ . - _, así que aquí z separa campos, x separa datos y los textos van en base 60 (sin x ni z). Lleva 3 caracteres de control para saber si llegó entero. */
+const J60='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwy';
+function j60e(t){let v=1n,s='';new TextEncoder().encode(t).forEach(c=>{v=v*256n+BigInt(c);});while(v>0n){s=J60[Number(v%60n)]+s;v/=60n;}return s;}
+function j60d(t){let v=0n;const u=[];for(const c of t){const i=J60.indexOf(c);if(i<0)throw 0;v=v*60n+BigInt(i);}while(v>1n){u.unshift(Number(v%256n));v/=256n;}return new TextDecoder().decode(new Uint8Array(u));}
+function jChk(t){let h=7;for(let i=0;i<t.length;i++)h=(h*131+t.charCodeAt(i))%216000;return J60[Math.floor(h/3600)]+J60[Math.floor(h/60)%60]+J60[h%60];}
+function jTx(t){t=JSON.stringify(t);if(/[\x00-\x1f]/.test(t))throw 0;JWO.forEach(i=>{t=t.split(JW[i]).join(jch(i));});return j60e(t);}
+function jUn3(t){let r=j60d(t);JW.forEach((w,i)=>{r=r.split(jch(i)).join(w);});return JSON.parse(r);}
 function jUn(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);let r=new TextDecoder().decode(u);JW.forEach((w,i)=>{r=r.split(jch(i)).join(w);});return JSON.parse(r);}
 const jDef={easy:(k,e,l)=>['Rodaje suave',[nf(k,1)+' km a ritmo suave'],[['easy','Suave',...e]]],long:(k,e,l)=>['Tirada larga',[nf(k,1)+' km a ritmo de tirada larga'],[['long','Tirada larga',...l]]]};
 const jArr=(x,n)=>[x.ti,(x.m||[]).slice(0,n),(x.z||[]).map(q=>[q.z,q.n,...(q.p||[])])];
@@ -2744,22 +2749,26 @@ function jEnc(o){
     return ''+i+dayDiff(m0,parseISO(x.d))+'.'+k+'.'+x.min+(df&&JSON.stringify(df)===JSON.stringify(a)?'':'.'+jTx(a));};
   const q=(o.wk||[]).findIndex(x=>x.d===o.d&&x.t===o.t&&x.ti===o.ti);
   const main=q>=0&&JSON.stringify(jArr(o.wk[q],5))===JSON.stringify(jArr(o,5))?String(q):one(o,5);
-  return ['2',jTx([o.n,o.l]),o.d.replace(/-/g,'').slice(2),(o.h||'').replace(':',''),o.e.join('.'),lp.join('.'),o.mv?o.mv.from.replace(/-/g,'').slice(2):'',main,...(o.wk||[]).map(x=>one(x,3))].join('~');
+  return [jTx([o.n,o.l]),o.d.replace(/-/g,'').slice(2),(o.h||'').replace(':',''),o.e.join('.'),lp.join('.'),o.mv?o.mv.from.replace(/-/g,'').slice(2):'',main,...(o.wk||[]).map(x=>one(x,3))].join('z').replace(/\./g,'x');
 }
-function jDec(t){
-  const f=t.split('~'),dt=x=>'20'+x.slice(0,2)+'-'+x.slice(2,4)+'-'+x.slice(4,6),[n,l]=jUn(f[1]),d=dt(f[2]),m0=monOf(parseISO(d)),e=f[4].split('.').map(Number),lp=f[5].split('.').map(Number);
-  const one=x=>{const p=x.split('.'),ty=JT[+p[0][0]],km=+p[1]/10,a=p[3]?jUn(p[3]):jDef[ty](km,e,lp);return {d:iso(addD(m0,+p[0].slice(1))),t:ty,ti:a[0],km,min:+p[2],m:a[1],z:a[2].map(q=>({z:q[0],n:q[1],p:q.length>2?q.slice(2):null}))};};
-  const wk=f.slice(8).map(one),x=f[7].includes('.')?one(f[7]):wk[+f[7]];
+function jDec(t,v3){
+  const un=v3?jUn3:jUn,f=v3?['3',...t.split('z')]:t.split('~'),dt=x=>'20'+x.slice(0,2)+'-'+x.slice(2,4)+'-'+x.slice(4,6),sp=v3?'x':'.',[n,l]=un(f[1]),d=dt(f[2]),m0=monOf(parseISO(d)),e=f[4].split(sp).map(Number),lp=f[5].split(sp).map(Number);
+  const one=x=>{const p=x.split(sp),ty=JT[+p[0][0]],km=+p[1]/10,a=p[3]?un(p[3]):jDef[ty](km,e,lp);return {d:iso(addD(m0,+p[0].slice(1))),t:ty,ti:a[0],km,min:+p[2],m:a[1],z:a[2].map(q=>({z:q[0],n:q[1],p:q.length>2?q.slice(2):null}))};};
+  const wk=f.slice(8).map(one),x=f[7].includes(sp)?one(f[7]):wk[+f[7]];
   const o={v:1,n,d,h:f[3]?f[3].slice(0,2)+':'+f[3].slice(2):'',l,t:x.t,ti:x.ti,km:x.km,min:x.min,m:x.m,e,z:x.z,wk};if(f[6])o.mv={from:dt(f[6])};return o;
 }
 const jKey=o=>JSON.stringify([o.n,o.d,o.h,o.l,o.t,o.km,o.min,o.e,jArr(o,5),o.mv?o.mv.from:'',(o.wk||[]).map(x=>[x.d,x.t,x.km,x.min,jArr(x,3)])]);
-function invParse(txt){const c=/(?:junt=|^\s*)(2~[A-Za-z0-9_\-.~]+)/.exec(String(txt||''));if(c){try{const o=jDec(c[1]);return /^\d{4}-\d{2}-\d{2}$/.test(o.d)&&!isNaN(parseISO(o.d))?o:null;}catch(e){return null;}}
+const jDateOk=o=>o&&/^\d{4}-\d{2}-\d{2}$/.test(o.d)&&!isNaN(parseISO(o.d))?o:null;
+function invParse(txt){txt=String(txt||'').replace(/%7E/gi,'~');
+  const k=/(?:junt=|^\s*)([34])([0-9A-Za-z]{3})([0-9A-Za-z]{17,})/.exec(txt);
+  if(k&&jChk(k[3])===k[2]){try{return jDateOk(k[1]==='3'?jDec(k[3],true):JSON.parse(j60d(k[3])));}catch(e){return null;}}
+  const c=/(?:junt=|^\s*)(2~[A-Za-z0-9_\-.~]+)/.exec(String(txt||''));if(c){try{const o=jDec(c[1]);return /^\d{4}-\d{2}-\d{2}$/.test(o.d)&&!isNaN(parseISO(o.d))?o:null;}catch(e){return null;}}
   const m=/junt=([A-Za-z0-9_\-]+)/.exec(String(txt||''))||/^\s*([A-Za-z0-9_\-]{20,})\s*$/.exec(String(txt||''));if(!m)return null;
   try{const o=b64d(m[1]);if(!o||o.v!==1||!/^\d{4}-\d{2}-\d{2}$/.test(o.d))return null;return o;}catch(e){return null;}}
 function invOf(s,W,P,h,l){const z=(s.zones||[]).map(x=>({z:x.z,n:x.n,p:x.pace}));
   const wk=W.sessions.filter(x=>!x.optional&&RUNT.has(x.type)&&x.type!=='race'&&!(S.log[x.id]&&(S.log[x.id].st==='done'||S.log[x.id].st==='skip'))).map(x=>({d:iso(sDate(W,x)),t:x.type,ti:x.title,km:x.km||0,min:x.min||0,m:(x.main||[]).slice(0,3),z:(x.zones||[]).map(y=>({z:y.z,n:y.n,p:y.pace}))}));
   return {v:1,n:S.answers.name||'',d:iso(sDate(W,s)),h:h||'',l:l||'',t:s.type,ti:s.title,km:s.km||0,min:s.min||0,m:(s.main||[]).slice(0,5),e:P.pace.easy,z,wk};}
-function invURL(o){let c='';try{const t=jEnc(o);if(jKey(jDec(t))===jKey(o))c=t;}catch(e){}return location.origin+location.pathname+'#junt='+(c||b64e(o));}
+function invURL(o){let c='';try{const t=jEnc(o);if(jKey(jDec(t,true))===jKey(o))c='3'+jChk(t)+t;}catch(e){}if(!c){const t=j60e(JSON.stringify(o));c='4'+jChk(t)+t;}return location.origin+location.pathname+'#junt='+c;}
 /* Mensajes: un solo texto con el enlace al final, en su propia línea (si va aparte, WhatsApp lo pega al texto) */
 const jHr=h=>h?h.replace(/^0/,''):'';
 const jTit=o=>o.ti.charAt(0).toLowerCase()+o.ti.slice(1);
@@ -2913,9 +2922,9 @@ function jIcs(o){
   const blob=new Blob([L.join('\r\n')],{type:'text/calendar'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='correr-juntos.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
 }
 
-function jInbox(){sheet(`<h3 style="font-size:20px">Tengo una invitación</h3><p class="small">Pega aquí el enlace que te mandaron. Para invitar tú, toca "Correr con alguien" en cualquier sesión de carrera.</p><textarea id="jIn" style="min-height:90px" placeholder="https://...#junt=..."></textarea><p class="small" id="jErr" style="color:var(--red)"></p><button class="btn" data-a="jOpen">Abrir invitación</button><button class="btn sec" style="margin-top:10px" data-a="closeSheet">Cancelar</button>`);}
+function jInbox(cut){sheet(`<h3 style="font-size:20px">${cut?'Falta una parte del enlace':'Tengo una invitación'}</h3><p class="small">${cut?'La invitación llegó incompleta. Pide que te la envíen de nuevo desde la versión actual de la app, o copia el mensaje entero y pégalo aquí.</p><p class="small" style="margin-top:8px">':''}Pega aquí el enlace que te mandaron. Para invitar tú, toca "Correr con alguien" en cualquier sesión de carrera.</p><textarea id="jIn" style="min-height:90px" placeholder="https://...#junt=..."></textarea><p class="small" id="jErr" style="color:var(--red)"></p><button class="btn" data-a="jOpen">Abrir invitación</button><button class="btn sec" style="margin-top:10px" data-a="closeSheet">Cancelar</button>`);}
 
-function jFromHash(){const o=invParse(location.hash);if(!o)return false;UI.inv=o;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}return true;}
+function jFromHash(){const o=invParse(location.hash);if(!o&&!/junt=/.test(location.hash))return false;UI.inv=o;UI.invCut=!o;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}return true;}
 
 /* Acciones: devuelve true si la ha gestionado */
 async function jAction(A,b,id){
@@ -2944,7 +2953,7 @@ async function jAction(A,b,id){
   else if(A==='jCopyInv'){const ok=await copyText(invURL(UI.inv));toast(ok?'Enlace copiado':'No se pudo copiar');}
   else if(A==='jReply'){const o=UI.inv,ok=await copyText(`Hecho, cuenta conmigo el ${whenTxt(o)}.`);toast(ok?'Respuesta copiada':'No se pudo copiar');}
   else if(A==='jInbox'){jInbox();}
-  else if(A==='jOpen'){const o=invParse(document.getElementById('jIn').value);if(!o){document.getElementById('jErr').textContent='Ese enlace no es una invitación válida.';return true;}UI.inv=o;jRecvSheet();}
+  else if(A==='jOpen'){const o=invParse(document.getElementById('jIn').value);if(!o){document.getElementById('jErr').textContent='Falta una parte del enlace. Copia el mensaje entero o pide que te lo envíen de nuevo.';return true;}UI.inv=o;jRecvSheet();}
   else if(A==='jDel'){const s=findS(id),W=weekOfS(s);delete S.jnt[iso(sDate(W,s))];save();render(true);}
   else return false;
   return true;
@@ -2960,8 +2969,9 @@ else UI.view='welcome';
 if(!UI.open)UI.open=new Set();
 jFromHash();
 render();
-if(UI.inv)setTimeout(jRecvSheet,150);
-addEventListener('hashchange',()=>{if(jFromHash())jRecvSheet();});
+const jShow=()=>UI.invCut?jInbox(true):jRecvSheet();
+if(UI.inv||UI.invCut)setTimeout(jShow,150);
+addEventListener('hashchange',()=>{if(jFromHash())jShow();});
 if(UI.updated&&S.answers)setTimeout(()=>toast(UI.oldV<5?'App actualizada: check-in, fuerza nueva, cierre de carrera, avisos e imágenes para compartir. Tu registro sigue igual.':UI.preCk?'App actualizada: check-in, ajustes más ordenados y fuerza más global. Tu registro sigue igual.':'App actualizada.'),400);
 /* Animación de apertura: 0,8 s (1,5 s la primera vez). Para quitarla, borra este bloque y el div #splash. */
 (function(){
