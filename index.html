@@ -360,15 +360,15 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='5.21',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='5.22',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
-const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',wl:S.wl||newWL(),savedAt:S.savedAt||0});
+const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',tol:S.tol||'',wl:S.wl||newWL(),savedAt:S.savedAt||0});
 /* Check-in: frecuencia y respuestas por fecha. w = por lunes de la semana valorada; d = por día. Sobrevive a los cambios de plan */
 const newWL=()=>({f:'w',w:{},d:{}});
 const normWL=x=>x&&typeof x==='object'?{f:['w','d','n'].includes(x.f)?x.f:'w',w:x.w||{},d:x.d||{},...(x.a&&typeof x.a==='object'?{a:x.a}:{})}:newWL();
-const EMPTYX=()=>({extras:{},adj:[],rest:[],noAdj:{},lastAdj:null,jnt:{},lr:''});
-function fromV1(d){return Object.assign({hist:d.answers?[{a:fixA(d.answers),from:1}]:[],log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:[],dismiss:{},savedAt:0},EMPTYX(),{lr:d.answers?iso(nextMonday()):'',wl:newWL()});}
-function norm(d){if(!d)return null;if(d.v===2)return {hist:(d.hist||[]).map(h=>(Object.assign({a:fixA(h.a),from:h.from},h.p?{p:1}:null))),log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:d.repeats||[],dismiss:d.dismiss||{},extras:d.extras||{},adj:d.adj||[],rest:d.rest||[],noAdj:d.noAdj||{},lastAdj:d.lastAdj||null,jnt:d.jnt||{},lr:d.lr!=null?d.lr:(d.hist||[]).length?iso(nextMonday()):'',wl:normWL(d.wl),savedAt:d.savedAt||0};if(d.answers||d.draft)return fromV1(d);return null;}
+const EMPTYX=()=>({extras:{},adj:[],rest:[],noAdj:{},lastAdj:null,jnt:{},lr:'',tol:''});
+function fromV1(d){return Object.assign({hist:d.answers?[{a:fixA(d.answers),from:1}]:[],log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:[],dismiss:{},savedAt:0},EMPTYX(),{lr:d.answers?iso(nextMonday()):'',tol:d.answers?iso(nextMonday()):'',wl:newWL()});}
+function norm(d){if(!d)return null;if(d.v===2)return {hist:(d.hist||[]).map(h=>(Object.assign({a:fixA(h.a),from:h.from},h.p?{p:1}:null))),log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:d.repeats||[],dismiss:d.dismiss||{},extras:d.extras||{},adj:d.adj||[],rest:d.rest||[],noAdj:d.noAdj||{},lastAdj:d.lastAdj||null,jnt:d.jnt||{},lr:d.lr!=null?d.lr:(d.hist||[]).length?iso(nextMonday()):'',tol:d.tol!=null?d.tol:(d.hist||[]).length?iso(nextMonday()):'',wl:normWL(d.wl),savedAt:d.savedAt||0};if(d.answers||d.draft)return fromV1(d);return null;}
 function load(){try{const t=localStorage.getItem(KEY2);if(t)return norm(JSON.parse(t));const o=localStorage.getItem(KEY);if(o)return norm(JSON.parse(o));}catch(e){}return null;}
 const SYNC={db:null,ref:null,state:(window.claude&&typeof window.claude.use==='function')?'local':'device',busy:false,again:false,timer:null};
 function save(){S.savedAt=Date.now();try{localStorage.setItem(KEY2,JSON.stringify(persisted()));}catch(e){}queueRemote();if(typeof pushSyncSoon==='function')pushSyncSoon();}
@@ -822,6 +822,7 @@ function lightS(s,nt){const e=JSON.parse(JSON.stringify(s));
 
 /* ========= Motor: plan ========= */
 /* Una sesión registrada nunca desaparece: si el plan recalculado ya no la incluye, vuelve a su semana y ocupa el sitio de una pendiente */
+const TOLMIN=.7;
 function keepLogged(W,a,P,pastW){
   for(const id in S.log){const l=S.log[id],m=/^w(\d+)-(e|q|s|rw|long|test)\d*$/.exec(id);
     if(!m||+m[1]!==W.n||l.st!=='done'||W.sessions.some(s=>s.id===id))continue;
@@ -864,6 +865,7 @@ function buildPlan(a,P,repeats,bopt){
   const RESTR=(S.rest||[]).map(r=>[parseISO(r.from),parseISO(r.to)]);
   const t0=today0();
   /* Tirada larga: como mucho un 10 % más que la carrera más larga de los últimos 30 días (Frandsen 2025). Rige desde S.lr para no mover semanas ya empezadas */
+  const TOL=S.tol?parseISO(S.tol):null,tolOn=w=>!TOL||wStart(w)>=TOL;
   const LR=S.lr?parseISO(S.lr):null,lrOn=w=>!LR||wStart(w)>=LR;
   const longRef=w=>{let m=w-B0<4?Math.max(notT?0:+a.longRun||0,L0):0;for(let i=Math.max(0,w-5);i<w-1;i++)(weeks[i]?weeks[i].sessions:[]).forEach(s=>{if(!RUNT.has(s.type)||s.optional)return;const l=useReal?S.log[s.id]:null;m=Math.max(m,l?lkm(s,l):s.extra?0:(s.km||0));});return Math.max(m,3);};
   const rL=(x,w)=>!lrOn(w)?r05(x):x<15?Math.floor(x*10+1e-6)/10:Math.floor(x*2+1e-6)/2;
@@ -930,6 +932,9 @@ function buildPlan(a,P,repeats,bopt){
       const r=realOf(Wp);
       if(r.any&&Wp.vol>0){
         let rV=r.V,rL=r.L==null?(Wp._L0!=null?Wp._L0:lastL):r.L;const pV=Wp.vol,pL=Wp.Lplan||lastL;
+        /* Una semana algo corta no frena el plan: la carga solo baja si quedó por debajo del 70 %, si es la segunda seguida o si hubo dolor (criterio profesional). El tope de la tirada larga sigue usando lo corrido de verdad. Rige desde S.tol */
+        if(tolOn(w)&&(rV<pV-.01||rL<pL-.01)&&rV>=pV*TOLMIN-.01){const We=weeks[w-3],q=We&&!We.rw&&We.vol?realOf(We):null,hurt=Wp.sessions.some(s=>S.log[s.id]&&+S.log[s.id].pain>3);
+          if(!(q&&q.any&&q.V<We.vol*.95)&&!hurt){rV=Math.max(rV,pV);rL=Math.max(rL,pL);}}
         if(rV>pV+.01||rL>pL+.01){const end=addD(wStart(Wp.n),6),dd=end<t0?end:t0;const rk=riskState(weeks,a,dd);if(rk.lvl==='orange'||rk.lvl==='red'||rk.pain7>3){rV=Math.min(rV,pV);rL=Math.min(rL,pL);Wp._held=true;}}
         rV=Math.max(3,Math.min(rV,pV*1.10));rL=Math.max(3,Math.min(rL,pL*1.10,maxL));
         if(Math.abs(rV-pV)>=.2||Math.abs(rL-pL)>=.2){const sc=Wp.Lfull&&pL?Wp.Lfull/pL:1;rL=Math.min(rL*sc,maxL);lastV=lastV*rV/pV;idealL+=rL-lastL;lastL=rL;W.realFrom=Wp.n;} /* sc: una tirada acortada por el check-in no frena la progresión */
@@ -1322,7 +1327,7 @@ function leverList(a,ev){
 }
 function viability(){
   if(!S.answers||S.answers.dist==='gen')return null;
-  const key=JSON.stringify([S.answers,S.repeats||[],S.log,S.adj,S.rest,S.extras,S.noAdj,S.lr])+iso(today0());
+  const key=JSON.stringify([S.answers,S.repeats||[],S.log,S.adj,S.rest,S.extras,S.noAdj,S.lr,S.tol])+iso(today0());
   if(VCACHE.key===key)return VCACHE.v;
   const a=S.answers,ev=evalA(a,true),out={ev,sols:[],alt:[]};
   if(!ev.ok){
@@ -3018,7 +3023,7 @@ if(UI.updated&&S.answers)setTimeout(()=>toast(UI.oldV<5?'App actualizada: check-
     go(sp,[{opacity:1},{opacity:0}],.8,1).onfinish=end;
   }));
 })();
-try{if(!ONCLAUDE&&S.hist.length&&!/"lr":/.test(localStorage.getItem(KEY2)||''))save();}catch(e){} /* fija la fecha de inicio de la regla de la tirada larga */
+try{if(!ONCLAUDE&&S.hist.length&&!(/"lr":/.test(localStorage.getItem(KEY2)||'')&&/"tol":/.test(localStorage.getItem(KEY2)||'')))save();}catch(e){} /* fija la fecha de inicio de la regla de la tirada larga */
 initRemote();
 </script>
 <script>
