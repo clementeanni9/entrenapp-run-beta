@@ -218,6 +218,17 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,#8E8E93 50%),l
 .chart svg{width:100%;height:auto;display:block}
 .legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px;font-size:12px;color:var(--t2)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* gráficos con movimiento: corre una vez, al verse */
+.gxh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:2px 0 8px}.gxh b{font-size:22px;font-variant-numeric:tabular-nums}.gxh span{font-size:13px;color:var(--t2)}
+.gxt{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}.gxt .gxs{opacity:0}.gxt.on .gxs,.gxt:focus-visible .gxs{opacity:1}
+.gxb,.gxp,.gxu{transform-box:fill-box}.gxb{transform-origin:50% 100%}.gxp,.gxu{transform-origin:center}
+.gxw .gxb{transform:scaleY(0)}.gxw .gxl{stroke-dashoffset:1}.gxw .gxp{opacity:0}.gxw .gxr{stroke-dashoffset:var(--c)}
+.gxg .gxb{animation:gxb .6s cubic-bezier(.2,.9,.3,1.12) backwards}.gxg .gxl{animation:gxl 1.1s ease-out backwards}.gxg .gxp{animation:gxp .3s ease-out backwards}.gxg .gxr{animation:gxr 1s cubic-bezier(.2,.8,.2,1) backwards}
+.gxl{stroke-dasharray:1}.gxu{opacity:0;animation:gxu 1.8s ease-out 3}.gxm{animation:gxr .8s cubic-bezier(.2,.8,.2,1)}
+@keyframes gxb{from{transform:scaleY(0)}}@keyframes gxl{from{stroke-dashoffset:1}}@keyframes gxp{from{opacity:0;transform:scale(0)}}@keyframes gxr{from{stroke-dashoffset:var(--c)}}@keyframes gxu{from{opacity:.45;transform:scale(1)}to{opacity:0;transform:scale(2.6)}}
+.wkr{display:flex;align-items:center;gap:16px;padding:10px 4px 12px}.wkr svg{flex:none}.wkr ul{list-style:none;margin:0;padding:0;flex:1;min-width:0;font-size:14px;line-height:1.35}.wkr li{display:flex;gap:8px;padding:4px 0;color:var(--t2)}.wkr li.ok{color:var(--t1)}.wkr li i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:4px;border:2px solid var(--t2);box-sizing:border-box}.wkr li.ok i{background:var(--green);border-color:var(--green)}
 /* glossary */
 .gl{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--sep)}
 .gl:last-child{border-bottom:0}
@@ -360,7 +371,7 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='5.23',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='5.24',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
 const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',tol:S.tol||'',wl:S.wl||newWL(),savedAt:S.savedAt||0});
 /* Check-in: frecuencia y respuestas por fecha. w = por lunes de la semana valorada; d = por día. Sobrevive a los cambios de plan */
@@ -1503,7 +1514,7 @@ function quizHTML(){
 const TAG={easy:['Rodaje','#30D158'],long:['Tirada larga','#0A84FF'],quality:['Calidad','#FF9F0A'],test:['Test','#FF453A'],strength:['Fuerza','#BF5AF2'],rw:['Caminar y trotar','#64D2FF'],race:['Carrera','#FF453A'],act:['Activación','#FFD60A'],extra:['Extra','#30D158'],mob:['Movilidad','#FF4F93']};
 const KIND={deload:'Descarga',low:'Poca disponibilidad',taper:'Puesta a punto',race:'Semana de carrera'};
 const rpeCol=r=>r<=3?'#30D158':r<=6?'#FFD60A':r<=8?'#FF9F0A':'#FF453A';
-function ring(p,c,size=46){const r=(size-8)/2,C=2*Math.PI*r;return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${Math.round(p*100)} % completado"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${c}" stroke-opacity=".22" stroke-width="7"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}" transform="rotate(-90 ${size/2} ${size/2})" style="transition:stroke-dashoffset .6s ease"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="11" font-weight="700">${Math.round(p*100)}</text></svg>`;}
+function ring(p,c,size=46,from=null){const r=(size-8)/2,C=2*Math.PI*r;return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${Math.round(p*100)} % completado"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${c}" stroke-opacity=".22" stroke-width="7"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}" transform="rotate(-90 ${size/2} ${size/2})"${from!=null&&Math.abs(from-p)>.001?` class="gxm" style="--c:${C*(1-from)}"`:''}/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="11" font-weight="700">${Math.round(p*100)}</text></svg>`;}
 function paceBlock(z,P){
   const ctl=S.answers.control,rows=[];
   const R=['RPE',z.rpe],H=['Pulso',z.hr[0]+'-'+z.hr[1]+' ppm'];
@@ -1596,9 +1607,9 @@ function weekHTML(W,P,cw){
   const bv=S.baseVols&&S.baseVols[W.n-1],reaj=W.n>=cw&&W.n>=S.hist[S.hist.length-1].from&&bv!=null&&Math.abs(bv-W.vol)>=.5?`Reajustada: ${nf(bv,1)} → ${nf(W.vol,1)} km`:'';
   const kmTxt=st.anyLog?`${nf(st.km,1)} / ${nf(W.vol,1)} km`:`${W.rw?'≈ ':''}${nf(W.vol,1)} km`;
   const lab=[kl,W.adjLab,reaj].filter(Boolean).join(' · ');
-  let h=`<div class="wk${open?' open':''}${W.n===cw?' cur':''}" id="wk${W.n}"><button class="wkh" data-a="wk" data-w="${W.n}" aria-expanded="${open}">${ring(st.pct,ph.c)}<div class="ti">${W.n===cw?'<div><span class="now">Esta semana</span></div>':''}<b>Semana ${W.n}${W.n===cw?' de '+NW:''}</b><span class="pchip" style="color:${ph.c};background:${ph.c}26">${ph.n}</span><div class="m">${wRange(W.n)} · ${kmTxt}${lab?' · '+lab:''}</div></div><svg class="chev" width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  let h=`<div class="wk${open?' open':''}${W.n===cw?' cur':''}" id="wk${W.n}"><button class="wkh" data-a="wk" data-w="${W.n}" aria-expanded="${open}">${ring(st.pct,ph.c,46,gxPrev('w'+W.n,st.pct))}<div class="ti">${W.n===cw?'<div><span class="now">Esta semana</span></div>':''}<b>Semana ${W.n}${W.n===cw?' de '+NW:''}</b><span class="pchip" style="color:${ph.c};background:${ph.c}26">${ph.n}</span><div class="m">${wRange(W.n)} · ${kmTxt}${lab?' · '+lab:''}</div></div><svg class="chev" width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   if(open){
-    h+='<div class="wkb">';
+    h+='<div class="wkb">'+(W.n===cw?wkRing(W,st):'');
     for(let d=0;d<7;d++){
       const date=dDate(W.n,d),isT=+date===+t,ss=W.sessions.filter(s=>dayOf(s)===d);
       h+=`<div class="day${isT?' today':''}"><div class="dayh">${DAYS[d]} ${fmtD(date)}${isT?' <span class="hoy">Hoy</span>':''}</div>`;
@@ -1610,17 +1621,53 @@ function weekHTML(W,P,cw){
   }
   return h+'</div>';
 }
+/* ========= Gráficos con movimiento ========= */
+/* Devuelve el valor anterior solo si cambió, para mover nada más que eso */
+function gxPrev(k,v){const m=UI.gx||(UI.gx={}),o=m[k];m[k]=v;return o==null||o===v?null:o;}
+const gxCalm=()=>!window.IntersectionObserver||matchMedia('(prefers-reduced-motion: reduce)').matches;
+let gxIO=null;
+function gxIn(root){
+  if(gxCalm())return;if(!gxIO)gxIO=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;gxIO.unobserve(e.target);e.target.classList.remove('gxw');e.target.classList.add('gxg');const n=e.target.querySelector('[data-cnt]');if(n)gxCount(n);}),{threshold:.3});
+  root.querySelectorAll('.gx').forEach(x=>{x.classList.add('gxw');gxIO.observe(x);});
+}
+function gxCount(n){const v=+n.dataset.cnt,t0=performance.now(),st=t=>{const k=Math.min(1,Math.max(0,(t-t0)/1000));n.textContent=nf(v*(1-Math.pow(1-k,3)),1);if(k<1&&n.isConnected)requestAnimationFrame(st);else n.textContent=nf(v,1);};requestAnimationFrame(st);}
+function gxSel(b){const c=b.closest('.chart');c.querySelectorAll('.gxt.on').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-pressed','false');});b.classList.add('on');b.setAttribute('aria-pressed','true');const h=c.querySelector('.gxh');h.querySelector('b').textContent=b.dataset.t;h.querySelector('span').textContent=b.dataset.s;}
+const gxWhen=(n,cw)=>`Semana ${n} · ${wRange(n)}${n===cw?' · en curso':''}`;
+function gxLabs(n,x){const st=n>20?4:3;let g='';for(let i=0;i<n;i++)if((i%st===0&&n-1-i>=2)||i===n-1)g+=`<text x="${x(i)}" y="164" style="fill:var(--t2)" font-size="10" text-anchor="middle">S${i+1}</text>`;return g;}
+/* Barras: claro lo previsto, lleno lo hecho */
+function barsChart(title,o){
+  const n=o.plan.length,W=340,pl=28,bw=(W-pl)/n,mx=Math.max(o.min||10,...o.plan,...o.done.filter(x=>x!=null))*1.08,y=v=>148-140*v/mx,cw=o.cw,sel=Math.min(Math.max(cw,1),n)-1;
+  const T=i=>{const p=o.plan[i],d=o.done[i];return i+1<=cw&&d!=null?`${nf(d,o.dec)} de ${nf(p,o.dec)} ${o.u}`:`${nf(p,o.dec)} ${o.u}`;};
+  let g='';[.5,1].forEach(q=>{const v=Math.round(mx*q/1.08);g+=`<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--grid)"/><text x="${pl-5}" y="${y(v)+4}" style="fill:var(--t2)" font-size="10" text-anchor="end">${v}</text>`;});
+  g+=`<line x1="${pl}" x2="${W}" y1="148" y2="148" style="stroke:var(--grid)"/>`;
+  o.plan.forEach((p,i)=>{const c=o.col?o.col(i):o.c,x=pl+i*bw+bw*.14,w=bw*.72,d=i+1<=cw?o.done[i]||0:0,r=(v,cl,op,dl)=>v>0?`<rect class="gxb" x="${x}" y="${y(v)}" width="${w}" height="${148-y(v)}" rx="${Math.min(3,w/3)}" style="fill:${cl};fill-opacity:${op};animation-delay:${dl}ms"/>`:'';
+    g+=`<g class="gxt${i===sel?' on':''}" role="button" tabindex="0" aria-pressed="${i===sel}" data-a="gxSel" data-t="${T(i)}" data-s="${gxWhen(i+1,cw)}${i+1>cw?' · previsto':''}" aria-label="Semana ${i+1}: ${T(i)}"><rect x="${pl+i*bw}" y="0" width="${bw}" height="154" fill="transparent"/>${r(p,o.col?c:'var(--prev)',o.col?.35:1,Math.round(i/n*400))}${r(d,c,1,350+Math.round(i/Math.max(1,Math.min(cw,n))*600))}${d>p&&p>0?`<line x1="${x}" x2="${x+w}" y1="${y(p)}" y2="${y(p)}" style="stroke:var(--card)" stroke-width="1.5"/>`:''}<rect class="gxs" x="${x}" y="150" width="${w}" height="3" rx="1.5" style="fill:var(--blue)"/></g>`;});
+  return `<div class="card chart gx"><h3>${title}</h3><div class="gxh" aria-live="polite" aria-atomic="true"><b>${T(sel)}</b><span>${gxWhen(sel+1,cw)}</span></div><svg viewBox="0 0 ${W} 168" role="group" aria-label="${esc(title)}, por semana">${g}${gxLabs(n,i=>pl+i*bw+bw/2)}</svg><div class="legend">${o.leg}</div></div>`;
+}
 function volChart(cw){
-  const ws=S.plan,W=340,H=170,pl=28,pb=22,pt=8,bw=(W-pl-4)/ws.length;
-  const done=ws.map(x=>weekStats(x).km);
-  const mx=Math.max(10,...ws.map(x=>x.vol),...done)*1.1,y=v=>pt+(H-pt-pb)*(1-v/mx);
-  let g='';
-  [0,.5,1].forEach(f=>{const v=Math.round(mx*f/1.1);g+=`<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#38383A" stroke-width="1"/><text x="${pl-5}" y="${y(v)+4}" fill="#8E8E93" font-size="10" text-anchor="end">${v}</text>`;});
-  ws.forEach((x,i)=>{const X=pl+i*bw+bw*.15;g+=`<rect x="${X}" y="${y(x.vol)}" width="${bw*.7}" height="${Math.max(0,y(0)-y(x.vol))}" rx="3" fill="${PH[x.phase].c}" opacity="${x.n===cw?1:.78}"><title>S${x.n}: ${nf(x.vol,1)} km</title></rect>`;
-    if(x.n===1||x.n%3===1||x.n===ws.length)g+=`<text x="${X+bw*.35}" y="${H-6}" fill="#8E8E93" font-size="10" text-anchor="middle">S${x.n}</text>`;});
-  const lim=Math.min(Math.max(cw,0),ws.length);
-  if(lim>=1){const pts=done.slice(0,lim).map((v,i)=>`${pl+i*bw+bw/2},${y(v)}`).join(' ');g+=`<polyline points="${pts}" fill="none" stroke="#30D158" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`+done.slice(0,lim).map((v,i)=>`<circle cx="${pl+i*bw+bw/2}" cy="${y(v)}" r="3" fill="#30D158"/>`).join('');}
-  return `<div class="card chart"><h3>Volumen semanal (km)</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Volumen semanal planificado por fase y kilómetros hechos">${g}</svg><div class="legend">${Object.keys(PH).filter(k=>k!=='rec'||ws.some(x=>x.phase==='rec')).map(k=>PH[k]).map(p=>`<span><i style="background:${p.c}"></i>${p.n}</span>`).join('')}<span><i style="background:#30D158;height:3px;vertical-align:3px"></i>Km hechos</span></div></div>`;
+  const ws=S.plan,ks=Object.keys(PH).filter(k=>ws.some(x=>x.phase===k));
+  return barsChart('Volumen semanal',{plan:ws.map(x=>x.vol),done:ws.map(x=>weekStats(x).km),cw,u:'km',dec:1,col:i=>PH[ws[i].phase].c,leg:ks.map(k=>`<span><i style="background:${PH[k].c}"></i>${PH[k].n}</span>`).join('')+'<span>Claro: previsto. Lleno: hecho.</span>'});
+}
+/* Camino a la carrera: la carrera más larga de cada semana */
+function pathChart(cw){
+  const a=S.answers;if(a.rec)return '';const G=a.dist==='gen',ws=S.plan.filter(W=>!W.ph0),n=ws.length;if(n<2)return '';
+  const runs=W=>W.sessions.filter(s=>RUNT.has(s.type)&&!s.optional),top=(W,k)=>Math.max(0,...runs(W).map(k));
+  const P=ws.map(W=>{const past=W.n<cw,l=top(W,s=>lkm(s,S.log[s.id])),lg=runs(W).find(s=>s.type==='long'||s.type==='race'),dn=past||(W.n===cw&&(lg?S.log[lg.id]&&S.log[lg.id].st==='done':l>0));return {n:W.n,race:!G&&W.kind==='race',v:dn?l:top(W,s=>s.km||0),dn};});
+  const mx=Math.max(8,...P.map(p=>p.v))*1.1,X=i=>14+i*(312/(n-1)),Y=v=>148-136*v/mx,path=(i,j)=>P.slice(i,j).map((p,k)=>(k?'L':'M')+X(i+k).toFixed(1)+' '+Y(p.v).toFixed(1)).join('');
+  const nd=P.filter(p=>p.dn).length;let cur=P.findIndex(p=>p.n===Math.max(cw,1));if(cur<0)cur=n-1;
+  const S1=p=>`${gxWhen(p.n,cw)} · ${p.race?'la carrera':p.dn?(p.v?'hecho':'sin carrera registrada'):'previsto'}`;
+  let g=`<line x1="0" x2="340" y1="148" y2="148" style="stroke:var(--grid)"/>`;
+  if(nd<n)g+=`<path d="${path(Math.max(0,nd-1),n)}" fill="none" style="stroke:var(--t2)" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round"/>`;
+  if(nd>1)g+=`<path class="gxl" d="${path(0,nd)}" pathLength="1" fill="none" style="stroke:var(--green)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  P.forEach((p,i)=>{const now=p.n===cw,big=now||p.race;g+=`<g class="gxt${i===cur?' on':''}" role="button" tabindex="0" aria-pressed="${i===cur}" data-a="gxSel" data-t="${nf(p.v,1)} km" data-s="${S1(p)}" aria-label="${S1(p)}: ${nf(p.v,1)} km"><rect x="${X(i)-156/(n-1)}" y="0" width="${312/(n-1)}" height="154" fill="transparent"/>${now&&cw<=NW?`<circle class="gxu" cx="${X(i)}" cy="${Y(p.v)}" r="7" style="fill:var(--blue)"/>`:''}<circle class="gxp" cx="${X(i)}" cy="${Y(p.v)}" r="${big?7:4}" stroke-width="2" style="fill:var(--${p.dn?'green':big?'blue':'t2'});stroke:var(--card);animation-delay:${Math.round(i/n*1100)}ms"/><rect class="gxs" x="${X(i)-6}" y="150" width="12" height="3" rx="1.5" style="fill:var(--blue)"/></g>`;});
+  const e=P[n-1];if(e.race)g+=`<text x="${X(n-1)-13}" y="${Y(e.v)+4}" text-anchor="end" font-size="12" font-weight="600" style="fill:var(--t1)">${nf(e.v,1)} km</text>`;
+  return `<div class="card chart gx"><h3>${G?'Tu camino en este bloque':'Tu camino a la carrera'}</h3><div class="gxh" aria-live="polite" aria-atomic="true"><b>${nf(P[cur].v,1)} km</b><span>${S1(P[cur])}</span></div><svg viewBox="0 0 340 168" role="group" aria-label="La carrera más larga de cada semana">${g}${gxLabs(n,X).replace(/>S(\d+)</g,(m,k)=>`>S${P[+k-1].n}<`)}</svg><div class="legend"><span><i style="background:var(--green);height:4px;vertical-align:3px"></i>Hecho</span><span><i style="background:var(--t2);height:2px;vertical-align:3px"></i>Lo que viene</span><span>Tu carrera más larga de cada semana</span></div></div>`;
+}
+/* Anillo de la semana en curso */
+function wkRing(W,st){
+  const ss=W.sessions.filter(s=>!s.optional).slice().sort((x,y)=>dayOf(x)-dayOf(y));if(!ss.length)return '';
+  const byKm=W.vol>0,v=byKm?st.km:st.done,tot=byKm?W.vol:st.n,p=tot?Math.min(1,v/tot):0,C=2*Math.PI*50,o=gxPrev('km'+W.n,p);
+  return `<div class="wkr gx"><svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="${nf(v,1)} de ${nf(tot,1)} ${byKm?'km':'sesiones'}"><circle cx="60" cy="60" r="50" fill="none" stroke-width="11" style="stroke:var(--green);stroke-opacity:.2"/>${p>0?`<circle class="gxr${o!=null?' gxm':''}" cx="60" cy="60" r="50" fill="none" stroke-width="11" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}" transform="rotate(-90 60 60)" style="stroke:var(--green);--c:${o!=null?C*(1-o):C}"/>`:''}<text x="60" y="61" text-anchor="middle" font-size="25" font-weight="700" style="fill:var(--t1)" data-cnt="${v}">${nf(v,1)}</text><text x="60" y="79" text-anchor="middle" font-size="12" style="fill:var(--t2)">de ${nf(tot,1)} ${byKm?'km':'sesiones'}</text></svg><ul>${ss.map(s=>{const l=S.log[s.id],ok=l&&l.st==='done',run=RUNT.has(s.type);return `<li class="${ok?'ok':''}"><i aria-hidden="true"></i><span>${esc(s.title.replace(' + progresivos',''))} · ${run?nf(ok?lkm(s,l):s.km||0,1)+' km':(ok?lmin(s,l):s.min)+' min'}${ok?'<span class="sr"> hecha</span>':l?' · no hecha':''}</span></li>`;}).join('')}</ul></div>`;
 }
 function rulesHTML(){
   return `<h2>Normas generales</h2><div class="card rules">
@@ -1949,7 +1996,7 @@ function pushSet(k,v){const p=pushPrefs(),H=pushHours(p);[p.hour,p.hourF]=H.s;[p
 if(pushPrefs().on)addEventListener('load',()=>setTimeout(()=>pushSync(false),1500));
 function resTab(P){
   const a=S.answers,cw=curWeek(),meta=S.meta;
-  let h=postHTML()+blockCardHTML()+wlPropHTML()+riskHTML()+viaHTML()+propHTML()+adjHTML();const G=a.dist==='gen';
+  let h=postHTML()+blockCardHTML()+wlPropHTML()+riskHTML()+pathChart(cw)+viaHTML()+propHTML()+adjHTML();const G=a.dist==='gen';
   const ws=warnings(a,P,meta);
   if(ws.length)h+=ws.map(w=>`<div class="alert" style="--c:var(--${w.c})"><b>${w.t}</b><p>${w.x}</p></div>`).join('');
   const tot=S.plan.reduce((t,W)=>t+W.vol,0);
@@ -1977,9 +2024,9 @@ function lineChart(title,series,opt){
   for(let i=0;i<n;i++)if(i===0||i%3===0||i===n-1)g+=`<text x="${pl+i*bw+bw/2}" y="${H-6}" fill="#8E8E93" font-size="10" text-anchor="middle">S${i+1}</text>`;
   series.forEach(s=>{
     if(s.bar){const off=s.off||0;s.v.forEach((v,i)=>{if(v==null||v<=0)return;g+=`<rect x="${pl+i*bw+bw*(.12+off)}" y="${y(v)}" width="${bw*.36}" height="${y(0)-y(v)}" rx="2" fill="${s.c}"/>`;});}
-    else{const pts=s.v.map((v,i)=>v==null?null:[pl+i*bw+bw/2,y(v)]).filter(Boolean);if(pts.length)g+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${s.c}" stroke-width="2.5" stroke-linejoin="round"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${s.c}"/>`).join('');}
+    else{const pts=s.v.map((v,i)=>v==null?null:[pl+i*bw+bw/2,y(v)]).filter(Boolean);if(pts.length)g+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" class="gxl" pathLength="1" fill="none" stroke="${s.c}" stroke-width="2.5" stroke-linejoin="round"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${s.c}"/>`).join('');}
   });
-  return `<div class="card chart"><h3>${title}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${g}</svg><div class="legend">${series.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}${opt.band?'<span><i style="background:#30D158;opacity:.35"></i>Zona RPE 3-4</span>':''}</div></div>`;
+  return `<div class="card chart gx"><h3>${title}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${g}</svg><div class="legend">${series.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}${opt.band?'<span><i style="background:#30D158;opacity:.35"></i>Zona RPE 3-4</span>':''}</div></div>`;
 }
 function progTab(){
   const p=progress(),cw=p.cw,ci=openWk()-1;
@@ -1997,12 +2044,12 @@ function progTab(){
   ${(()=>{const r=riskNow();if(!r)return '';const c=x=>x>1.5?'#FF453A':x>1.3?'#FF9F0A':x<.8&&x>0?'#64D2FF':'#30D158';return `<div class="stat"><div class="k">ACWR en km</div><div class="v" style="color:${c(r.A.rk)}">${nf(r.A.rk,2)}</div><div class="d">${nf(r.A.ak,1)} km en 7 días · media ${nf(r.A.ck,1)}</div></div><div class="stat"><div class="k">ACWR en carga</div><div class="v" style="color:${c(r.A.rl)}">${nf(r.A.rl,2)}</div><div class="d">Rango de referencia: 0,8-1,3</div></div>`;})()}</div>`;
   if(p.paceP){const P=profile(S.answers);h+=p.paceP.k==='fast'?`<div class="alert" style="--c:var(--blue)"><b>Tus rodajes suaves salen más rápidos</b><p>En tus 3 últimos rodajes suaves has ido a ${mmss(p.paceP.avg)} /km de media con RPE 4 o menos, por debajo de tu rango (${pr(P.pace.easy)}). Propuesta: actualizar tus ritmos como si hubieras hecho un 5K en ${hms(p.paceP.T5)}.</p><div class="row" style="margin-top:10px"><button class="btn" style="min-height:44px;font-size:15px" data-a="paceUp" data-v="${p.paceP.T5}">Actualizar ritmos</button></div></div>`:`<div class="alert" style="--c:var(--yellow)"><b>Tus rodajes suaves salen lentos y duros</b><p>${mmss(p.paceP.avg)} /km de media con RPE 5 o más. El ritmo suave es un techo, no un objetivo: si cuesta, ve más lento. Revisa el sueño y la carga.</p></div>`;}
   {const ws=S.plan;const real=p.ws.map((x,i)=>i<=ci?x.km:null),plan=ws.map(W=>W.vol);
-   h+=lineChart('Km semanales: reales frente a previstos',[{n:'Reales',c:'#30D158',bar:1,v:real},{n:'Previstos',c:'#8E8E93',v:plan}],{});
+   h+=barsChart('Km por semana',{plan,done:real,cw,u:'km',dec:1,c:'var(--green)',leg:'<span><i style="background:var(--green)"></i>Hechos</span><span><i style="background:var(--prev)"></i>Previstos</span>'});
    const r0=riskNow();if(r0){const base=baseOf(S.answers,S.plan),ser=seriesOf(S.plan,S.answers);const ac=S.plan.map(W=>{const e=addD(wStart(W.n),6),d=e<today0()?e:today0();if(wStart(W.n)>today0())return null;return Math.round(acwrAt(ser,base,d).rk*100)/100;});
      h+=lineChart('ACWR por semana (km)',[{n:'ACWR',c:'#0A84FF',v:ac}],{max:2,ticks:[0,0.8,1.3,1.5,2],bands:[[0.8,1.3,'#30D158'],[1.3,1.5,'#FF9F0A'],[1.5,2,'#FF453A']]});}
    const pains=logsOf(S.plan,today0()).filter(x=>+x.l.pain>0).slice(-10).reverse();
    h+=`<div class="card"><h3>Dolor registrado</h3>${pains.length?pains.map(x=>`<div class="gl"><div class="bar" style="background:${+x.l.pain>=6?'#FF453A':+x.l.pain>=4?'#FF9F0A':'#FFD60A'}"></div><div><div class="tt">${x.l.pain}/10${x.l.zone?' · '+esc(x.l.zone):''}</div><div class="ds">${fmtD(x.d)} · ${esc(x.s.title)}</div></div></div>`).join(''):'<p class="small" style="margin:0">Sin dolor registrado.</p>'}</div>`;}
-  h+=lineChart('Carga semanal: real frente a prevista (UA)',[{n:'Prevista',c:'#48484A',bar:1,v:p.ws.map(x=>x.plan)},{n:'Real',c:'#0A84FF',bar:1,off:.4,v:p.ws.map((x,i)=>i<=ci?x.load:null)}],{});
+  h+=barsChart('Carga por semana (UA)',{plan:p.ws.map(x=>x.plan),done:p.ws.map((x,i)=>i<=ci?x.load:null),cw,u:'UA',dec:0,c:'var(--blue)',leg:'<span><i style="background:var(--blue)"></i>Real</span><span><i style="background:var(--prev)"></i>Prevista</span>'});
   {const R=wlSeries(),wv=S.plan.map(W=>{const v=R[iso(wStart(W.n))];return v?Math.round(v.sum*10)/10:null;});if(wv.some(x=>x!=null))h+=lineChart('Check-in semanal: sueño, fatiga y dolor muscular',[{n:'De 3 a 21. Menos es mejor',c:'#BF5AF2',v:wv}],{max:21,ticks:[3,12,21]});}
   h+=lineChart('RPE medio por semana',[{n:'RPE medio',c:'#FFD60A',v:p.ws.map(x=>x.rpe)}],{max:10,ticks:[0,5,10],band:[3,4]});
   h+=`<div class="card small">Carga de sesión = RPE x minutos (sRPE de Foster). Carga prevista = minutos previstos x RPE esperado (rodaje 3,5; tirada larga 4,5; calidad 6,5; test 9; fuerza 5; carrera 8).</div>`;
@@ -2041,7 +2088,7 @@ function render(keep){
     h+='</div>';
     app.innerHTML=h;
   }
-  if(keep)window.scrollTo(0,y);
+  if(keep)window.scrollTo(0,y);else gxIn(app);
   spThumb();
 }
 
@@ -2665,7 +2712,8 @@ document.addEventListener('click',async e=>{
   else if(A==='setBack'){UI.view='plan';render();window.scrollTo(0,0);}
   else if(A==='themeSet'){const t=b.dataset.v;document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('entrenappRunBeta.theme',t)}catch(e){}const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='light'?'#F2F2F7':'#000000';render(true);}
   else if(A==='tab'){UI.tab=b.dataset.v;render();window.scrollTo(0,0);}
-  else if(A==='wk'){const w=+b.dataset.w;if(UI.open.has(w))UI.open.delete(w);else UI.open.add(w);render(true);}
+  else if(A==='wk'){const w=+b.dataset.w;if(UI.open.has(w))UI.open.delete(w);else UI.open.add(w);render(true);const e=UI.open.has(w)&&document.getElementById('wk'+w);if(e)gxIn(e);}
+  else if(A==='gxSel')gxSel(b);
   else if((A==='done'||A==='editLog')&&/-race$/.test(id)){fnOpen(+id.slice(1).split('-')[0]);}
   else if(A==='done'||A==='editLog'){const s0=findS(id),l=S.log[id];UI.lf={id,hr:l&&l.hr?l.hr:'',km:l&&l.km!=null?l.km:(s0.km||''),...lfT(l&&l.min!=null?raceSec(l):s0.min*60),paceTxt:l&&l.pace?mmss(l.pace):'',rpe:l?l.rpe:null,pain:l?+l.pain||0:0,zone:l?l.zone||'':'',note:l?l.note||'':''};if(b.dataset.src==='hoy')UI.lf.hoy=1;render(true);}
   else if(A==='hoySee'){const s0=findS(id),W=weekOfS(s0);UI.open.add(W.n);render(true);const e=document.getElementById('s_'+id);if(e)e.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
@@ -2738,6 +2786,7 @@ function logChange(fn,wn){
   save();render(true);toast(msg);
 }
 function findS(id){for(const W of S.plan)for(const s of W.sessions)if(s.id===id)return s;return null;}
+document.addEventListener('keydown',e=>{const b=(e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('.gxt');if(b){e.preventDefault();gxSel(b);}});
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.in){if(t.type==='date')return;S.draft[t.dataset.in]=t.tagName==='SELECT'?+t.value:t.value;t.classList.remove('bad');save();}
