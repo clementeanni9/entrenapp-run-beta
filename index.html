@@ -360,7 +360,7 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='5.20',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='5.21',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
 const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',wl:S.wl||newWL(),savedAt:S.savedAt||0});
 /* Check-in: frecuencia y respuestas por fecha. w = por lunes de la semana valorada; d = por día. Sobrevive a los cambios de plan */
@@ -368,7 +368,7 @@ const newWL=()=>({f:'w',w:{},d:{}});
 const normWL=x=>x&&typeof x==='object'?{f:['w','d','n'].includes(x.f)?x.f:'w',w:x.w||{},d:x.d||{},...(x.a&&typeof x.a==='object'?{a:x.a}:{})}:newWL();
 const EMPTYX=()=>({extras:{},adj:[],rest:[],noAdj:{},lastAdj:null,jnt:{},lr:''});
 function fromV1(d){return Object.assign({hist:d.answers?[{a:fixA(d.answers),from:1}]:[],log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:[],dismiss:{},savedAt:0},EMPTYX(),{lr:d.answers?iso(nextMonday()):'',wl:newWL()});}
-function norm(d){if(!d)return null;if(d.v===2)return {hist:(d.hist||[]).map(h=>({a:fixA(h.a),from:h.from})),log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:d.repeats||[],dismiss:d.dismiss||{},extras:d.extras||{},adj:d.adj||[],rest:d.rest||[],noAdj:d.noAdj||{},lastAdj:d.lastAdj||null,jnt:d.jnt||{},lr:d.lr!=null?d.lr:(d.hist||[]).length?iso(nextMonday()):'',wl:normWL(d.wl),savedAt:d.savedAt||0};if(d.answers||d.draft)return fromV1(d);return null;}
+function norm(d){if(!d)return null;if(d.v===2)return {hist:(d.hist||[]).map(h=>(Object.assign({a:fixA(h.a),from:h.from},h.p?{p:1}:null))),log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:d.repeats||[],dismiss:d.dismiss||{},extras:d.extras||{},adj:d.adj||[],rest:d.rest||[],noAdj:d.noAdj||{},lastAdj:d.lastAdj||null,jnt:d.jnt||{},lr:d.lr!=null?d.lr:(d.hist||[]).length?iso(nextMonday()):'',wl:normWL(d.wl),savedAt:d.savedAt||0};if(d.answers||d.draft)return fromV1(d);return null;}
 function load(){try{const t=localStorage.getItem(KEY2);if(t)return norm(JSON.parse(t));const o=localStorage.getItem(KEY);if(o)return norm(JSON.parse(o));}catch(e){}return null;}
 const SYNC={db:null,ref:null,state:(window.claude&&typeof window.claude.use==='function')?'local':'device',busy:false,again:false,timer:null};
 function save(){S.savedAt=Date.now();try{localStorage.setItem(KEY2,JSON.stringify(persisted()));}catch(e){}queueRemote();if(typeof pushSyncSoon==='function')pushSyncSoon();}
@@ -387,9 +387,10 @@ function rebuild(){
   if(!S.hist||!S.hist.length){S.answers=null;S.plan=null;S.meta=null;return;}
   setCal(S.hist[S.hist.length-1].a);
   ['extras','adj','rest','noAdj'].forEach(k=>{if(!S[k])S[k]=EMPTYX()[k];});
-  const plans=S.hist.map(h=>buildPlan(h.a,profile(h.a),S.repeats||[]));
-  const last=plans[plans.length-1];
-  S.plan=last.weeks.map((W,i)=>{let k=0;S.hist.forEach((h,j)=>{if(h.from<=W.n)k=j;});return plans[k].weeks[i]||W;});
+  /* Cada cambio de respuestas parte de las semanas que de verdad se siguieron, no de unas recalculadas con los datos nuevos. Solo en cambios hechos desde la v5.21 (p): los planes anteriores no se mueven */
+  let last=null,comp=null;
+  S.hist.forEach((h,j)=>{last=buildPlan(h.a,profile(h.a),S.repeats||[],h.p?{past:j?comp:null,from:h.from,p:1}:{old:comp,from:h.from});const pv=comp;comp=last.weeks.map((W,i)=>pv&&W.n<h.from&&pv[i]?pv[i]:W);});
+  S.plan=comp;
   S.answers=S.hist[S.hist.length-1].a;S.meta=last.meta;
   try{const la=S.hist[S.hist.length-1].a;const base=buildPlan(la,profile(la),S.repeats||[],{noReal:true});S.baseVols=base.weeks.map(W=>W.vol);}catch(e){S.baseVols=null;}
   profile(S.answers);
@@ -820,6 +821,19 @@ function lightS(s,nt){const e=JSON.parse(JSON.stringify(s));
   e.note=nt+'Baja el peso: termina cada serie sintiendo que podrías hacer 4 o 5 repeticiones más. Toca cada ejercicio para ver cómo se hace.';return e;}
 
 /* ========= Motor: plan ========= */
+/* Una sesión registrada nunca desaparece: si el plan recalculado ya no la incluye, vuelve a su semana y ocupa el sitio de una pendiente */
+function keepLogged(W,a,P,pastW){
+  for(const id in S.log){const l=S.log[id],m=/^w(\d+)-(e|q|s|rw|long|test)\d*$/.exec(id);
+    if(!m||+m[1]!==W.n||l.st!=='done'||W.sessions.some(s=>s.id===id))continue;
+    const T={e:'easy',q:'quality',s:'strength',rw:'rw',long:'long',test:'test'}[m[2]],run=T!=='strength';
+    const day=l.date?Math.min(6,Math.max(0,dayDiff(wStart(W.n),parseISO(l.date)))):0,old=pastW&&pastW.sessions.find(s=>s.id===id);
+    const x=old?Object.assign({},old,{day}):mk(id,day,T,{title:{easy:'Rodaje suave',quality:'Sesión de calidad',strength:'Fuerza',rw:'Correr y caminar',long:'Tirada larga',test:'Test'}[T],km:run?+l.km||0:0,min:+l.min||0,warm:'',main:['Sesión que ya registraste.'],cool:'',zones:[],reps:[],rpeExp:+l.rpe||4,est:P.est,note:''});
+    const same=s=>run?['easy','quality','rw','test'].includes(s.type)&&!s.optional&&!s.extra:s.type==='strength',free=W.sessions.filter(s=>same(s)&&!S.log[s.id]);
+    const n=W.sessions.filter(s=>run?RUNT.has(s.type)&&!s.optional&&!s.extra:s.type==='strength').length,max=run?+a.days||0:a.strDays==null||a.strDays===''?2:+a.strDays;
+    const out=free.find(s=>dayOf(s)===dayOf(x))||(n>=max?free.sort((p,q)=>dayOf(p)-dayOf(q))[0]:null);
+    if(out)W.sessions=W.sessions.filter(s=>s!==out);
+    W.sessions.push(x);}
+}
 function buildPlan(a,P,repeats,bopt){
   bopt=bopt||{};const useReal=!bopt.noReal;
   fixA(a);setCal(a);const N=NW,TS=PB.TS,SS=PB.SS,dk=DCFG[a.dist]?a.dist:'21';repeats=repeats||[];
@@ -863,10 +877,11 @@ function buildPlan(a,P,repeats,bopt){
       if(k==='shortE'&&s.type==='easy'){const e=easyS(s.id,s.day,r05(Math.max(3,s.km*.6)),P,false);e.title='Rodaje suave acortado';e.note=nt+`Eran ${nf(s.km,1)} km.`;return e;}
       if(k==='light'&&s.type==='strength')return lightS(s,nt);return s;});
     if(hasAdj(W.n,'noQ'))W.sessions=W.sessions.map(s=>{if((s.type==='quality')&&!S.log[s.id]&&dDate(W.n,dayOf(s))>=t0){const e=easyS(s.id,s.day,r05(Math.max(3,s.km*.7)),P,false);e.note='Cambiada a rodaje suave por la carga reciente.';return e;}return s;});
+    if(useReal&&W.n>=(bopt.from||1))keepLogged(W,a,P,(bopt.past||bopt.old||[])[W.n-1]);
     if(RESTR.length)W.sessions=W.sessions.filter(s=>{if(!RUNT.has(s.type)||S.log[s.id])return true;const d=dDate(W.n,dayOf(s));return !RESTR.some(([f,t])=>d>=f&&d<=t);});
     W.vol=Math.round(W.sessions.filter(s=>!s.optional&&!s.extra).reduce((t,s)=>t+(s.km||0),0)*10)/10;
     const lg=W.sessions.find(s=>s.type==='long');W.Lplan=lg?lg.km:0;
-    weeks.push(W);
+    weeks.push(bopt.p&&bopt.past&&W.n<bopt.from&&bopt.past[W.n-1]?bopt.past[W.n-1]:W);
   };
   const realOf=Wp=>{let any=false,V=0,L=null;
     Wp.sessions.forEach(s=>{if(!RUNT.has(s.type)||s.optional)return;const l=S.log[s.id];
@@ -909,6 +924,8 @@ function buildPlan(a,P,repeats,bopt){
     }
     if(firstKm===null)firstKm=w;
     const Wp=weeks[w-2];
+    /* Al cambiar respuestas, la progresión sigue desde la última semana de carga que tenía el plan, sin saltos */
+    if(bopt.p&&bopt.past&&w===bopt.from&&lastV!==null){for(let i=w-2;i>=B0-1;i--){const Q=weeks[i];if(!Q||Q.kind!=='load'||Q.rw||!Q.vol)continue;const q=Q.Lfull||Q.Lplan||lastL;lastV=Math.min(lastV,Q.vol);if(lastL>q){idealL+=q-lastL;lastL=q;}break;}}
     if(useReal&&Wp&&Wp.kind==='load'&&!Wp.rw&&lastV!==null&&!(S.noAdj||{})[Wp.n]){
       const r=realOf(Wp);
       if(r.any&&Wp.vol>0){
@@ -968,6 +985,9 @@ function buildPlan(a,P,repeats,bopt){
     const opts=[];if(nQe>=2)opts.push([2,0]);if(nQe>=1)opts.push([1,0],[1,1],[1,2]);if(!opts.length)opts.push([0,0]);
     let Qc=null;
     for(const [n,adj] of opts){const c=mkQ(n,adj);if(L+c.km+c.eN*minE<=V*1.05&&!(n>1&&lrOn(w)&&V-L-c.km<c.eN*r05(Math.max(2,15*60/eM)))){Qc=c;break;}}
+    /* La calidad se acorta antes de quitarle km a la tirada larga; si ni así cabe, esa semana va suave */
+    if(!Qc&&bopt.p&&bopt.past&&w>=bopt.from&&!test&&nQe>=1&&types[0]!=='taper'){for(let j=3;j<=12;j++){const c=mkQ(1,j);if(L+c.km+c.eN*minE<=V*1.05){Qc=c;break;}}
+      if(!Qc&&L+mkQ(1,12).km+minE>V*1.05&&Math.max(V-mkQ(1,12).km-minE,L*.8)<L*.99)Qc=mkQ(0,0);}
     if(!Qc){Qc=mkQ(Math.min(nQe,1),dk==='10'?0:2);if(L+Qc.km+minE>V*1.05){if(!test&&Qc.nReal>0&&(dk==='42'||(dk==='21'&&V<25)))Qc=mkQ(0,0);if(L+Qc.km+minE>V*1.05){L=r05(Math.max(V-Qc.km-minE,dk==='10'?Math.min(L,DIST.lmin[lv]):L*.8,3));if(kind==='load')lastL=L;}}}
     if(kind==='load')Qc.steps.forEach(([ty,st,id])=>{const l=useReal?S.log[id]:null;ctr[ty]=(l&&(l.st==='skip'||(l.st==='done'&&+l.rpe>=8))||ADJ.some(x=>x.k==='toEasy'&&x.id===id))?st:st+1;});
     if(Qc.nReal===1&&types[0]!=='taper')alt[ph]++;
@@ -977,8 +997,7 @@ function buildPlan(a,P,repeats,bopt){
     const si=w-SS,finIdx=ph==='spec'&&si%2===0?si/2:-1;
     let fin=0;if(finIdx>=0){if(dk==='10')fin=lv==='b'?2:3;else if(dk==='21')fin=finIdx===0?{b:2,i:3,a:3}[lv]:{b:3,i:4,a:5}[lv];else fin=[6,9,12][Math.min(finIdx,2)]-(lv==='b'?2:0);}
     const eDays=sch.run.filter(d=>d!==sch.ld&&!qUsed.includes(d));
-    const minF=r05(Math.max(2,15*60/eM));
-    let nE=eDays.length;
+    let nE=eDays.length;const mF0=r05(Math.max(2,15*60/eM)),minF=bopt.p&&bopt.past&&w>=bopt.from&&nE?Math.max(2,Math.min(mF0,Math.floor((V-L-qKm)/nE*2)/2)):mF0; /* antes de tocar la tirada larga o pasarse de km, los rodajes se acortan (mínimo 2 km) */
     if(nE&&V-L-qKm<nE*minF){const cut=Math.min(nE*minF-(V-L-qKm),Math.max(0,L-3));L=r05(L-cut);}
     let eTot=Math.max(V-L-qKm,nE*minF);
     prevLong=L;add(longS(`w${w}-long`,sch.ld,L,Math.min(fin,Math.floor(L/(dk==='42'?2.5:3))),P));
@@ -1276,7 +1295,7 @@ const VCACHE={};
 function evalA(a,useCur){
   const A=JSON.parse(JSON.stringify(a));fixA(A);
   const P=profile(A);let m;
-  if(useCur&&S.meta)m=S.meta;else m=buildPlan(A,P,[]).meta;
+  if(useCur&&S.meta)m=S.meta;else{setCal(A);const c=S.answers,sm=S.plan&&c&&['startDate','raceDate','dist'].every(k=>c[k]===A[k])&&(+c.b0||1)===(+A.b0||1);m=buildPlan(A,P,[],sm?{past:S.plan,from:fromNext(c,A),p:1}:{p:1}).meta;}
   const N=weeksFor(A)-Math.max(0,(+A.b0||1)-1),cfg=DCFG[A.dist],lmin=cfg.lmin[P.lv];
   const prereq=!(A.dist==='42'&&(N<16||(A.running==='no'&&N<26)));
   const finishOk=m.peakL>=lmin-.2&&m.peakV>=cfg.vmin;
@@ -2117,7 +2136,7 @@ function startTarget(){
   const rem=weeksFor(a)-b0+1;if(rem<3){toast('Queda muy poco para la carrera. Edita tus respuestas para ajustar el plan.');return;}
   const r=recentLoad(Math.min(b0-1,NW));
   delete a.target;delete a.far;delete a.keep;delete a.blk;a.b0=b0;a.kmWeek=Math.max(5,r.v);a.longRun=Math.max(3,r.l);a.running='reg';if(!a.years)a.years='<6m';a.daysNow=+a.runDays;
-  S.hist=S.hist.filter(h=>h.from<b0);S.hist.push({a,from:b0});rebuild();save();
+  S.hist=S.hist.filter(h=>h.from<b0);S.hist.push({a,from:b0,p:1});rebuild();save();
   UI.open=new Set();UI.view='plan';UI.tab='plan';render();window.scrollTo(0,0);toast('Plan de carrera creado. Tu registro se conserva.');}
 function convB0(){const c=cwRaw(),t=today0(),R=S.answers&&S.answers.rec;return Math.max(1,(t.getDay()+6)%7===0?c:c+1,R?R.to+1:1);}
 function recentLoad(endW){
@@ -2131,7 +2150,7 @@ function nextBlock(mode){
   const r=recentLoad(NW-1),f=gap>=3?.8:1;
   a.kmWeek=Math.max(5,Math.round(r.v*f*10)/10);a.longRun=Math.max(3,r05(r.l*f));a.running='reg';if(!a.years)a.years='<6m';a.daysNow=+a.runDays;
   delete a.rec;delete a.postRec;a.b0=b0;a.blk=(+a.blk||1)+1;a.keep=mode==='keep';a.raceDate=iso(addD(START,7*(b0-1)+7*GENW-1));
-  S.hist.push({a,from:NW+1});rebuild();save();UI.open=new Set();UI.view='plan';UI.tab='plan';render();
+  S.hist.push({a,from:NW+1,p:1});rebuild();save();UI.open=new Set();UI.view='plan';UI.tab='plan';render();
   toast(mode==='keep'?'Nuevo bloque: mantienes el volumen':'Nuevo bloque: sube desde lo que has corrido');
 }
 function blockCardHTML(){
@@ -2217,7 +2236,7 @@ function pushRec(w){
   if(!a.years)a.years='<6m';
   setCal(A);a.raceDate=iso(addD(START,7*(w+q.wk)-1));
   if(l.km>=DCFG[A.dist].km*.95)setMark(a,A.dist,raceSec(l));
-  S.hist.push({a,from:w+1});rebuild();
+  S.hist.push({a,from:w+1,p:1});rebuild();
 }
 function chainLoad(L,b0){
   setCal(L);let r;
@@ -2239,7 +2258,7 @@ function nextPlan(o){
   else{Object.assign(a,{dist:o.dist,raceName:o.raceName,raceDate:o.raceDate,goal:o.goal||'finish'});if(o.goalTime)a.goalTime=+o.goalTime;
     if(R&&R.d===o.dist&&+a.bestTime>0){a.didRace='si';a.tRace=+a.bestTime;a.whenRace='lt1';}}
   if(R)a.postRec=b0;const n=weeksFor(a)-b0+1;if(n<3)return 'Queda muy poco para esa carrera: hacen falta al menos 3 semanas desde el '+fmtD(wStart(b0))+'.';
-  S.hist=S.hist.filter(h=>h.from<b0);S.hist.push({a,from:b0});rebuild();save();closeSheet();
+  S.hist=S.hist.filter(h=>h.from<b0);S.hist.push({a,from:b0,p:1});rebuild();save();closeSheet();
   UI.open=new Set();UI.view='plan';UI.tab='plan';render();window.scrollTo(0,0);
   toast(o.gen?'Nuevo bloque creado. Tu registro se conserva.':'Plan de carrera creado. Tu registro se conserva.');return '';
 }
@@ -2572,6 +2591,17 @@ function spAction(A,b,id){
 }
 
 /* ========= Generar ========= */
+/* Desde qué semana rige un cambio de respuestas. Si esta semana ya tiene carreras registradas, desde la siguiente; salud, semanas suaves y fuerza, desde ya */
+function fromNext(b,a){
+  let from=1;const t=today0();for(let w=1;w<=NW;w++){if(addD(wStart(w),6)<t)from=w+1;}
+  from=Math.min(Math.max(from,+a.b0||1),NW);
+  const ch=k=>JSON.stringify(b[k]==null?'':b[k])!==JSON.stringify(a[k]==null?'':a[k]);
+  if(['pain','medical','injury','injResolved','sleep','stress','lowWeeks'].some(ch))return from;
+  const NOW=['strDays','strMin','strMat','sameDay','strengthDays','name','age','sex','device','surface','control'];
+  if(!Object.keys(Object.assign({},b,a)).some(k=>!NOW.includes(k)&&ch(k)))return from;
+  const W=S.plan&&S.plan[from-1],lg=W&&from<=curWeek()&&W.sessions.some(s=>RUNT.has(s.type)&&S.log[s.id]&&S.log[s.id].st==='done');
+  return lg?Math.min(from+1,NW):from;
+}
 function generate(){
   const a=JSON.parse(JSON.stringify(S.draft));
   ['age','kmWeek','longRun','daysNow','days','runDays','strDays','strMin','longDay','maxWeekday','maxWeekend','strengthDays','otherSports','tRace','bestTime','goalTime'].forEach(k=>{if(a[k]!==''&&a[k]!=null)a[k]=+a[k];});
@@ -2584,22 +2614,21 @@ function generate(){
   if(S.hist.length&&UI.editing&&Lh&&Lh.dist==='gen'&&a.dist!=='gen'&&Lh.startDate===a.startDate){
     setCal(Lh);const b0=Lh.rec?nextB0():convB0(),r=Lh.rec?chainLoad(Lh,b0):recentLoad(b0-1);
     delete a.rec;delete a.postRec;a.b0=b0;delete a.keep;delete a.blk;a.kmWeek=Math.max(5,r.v);a.longRun=Math.max(3,r.l);a.running='reg';if(!a.years)a.years='<6m';a.daysNow=+a.runDays;
-    S.hist=S.hist.filter(h=>h.from<b0);S.hist.push({a,from:b0});
+    S.hist=S.hist.filter(h=>h.from<b0);S.hist.push({a,from:b0,p:1});
     S.draft=null;UI.convert=false;rebuild();save();UI.open=new Set();UI.view='plan';UI.tab='plan';UI.editing=false;UI.step=0;render();window.scrollTo(0,0);toast('Plan de carrera creado. Tu registro se conserva.');return;}
   UI.convert=false;
-  const sameStart=Lh&&Lh.startDate===a.startDate&&Lh.raceDate===a.raceDate&&Lh.dist===a.dist;
+  let nextMsg='';const sameStart=Lh&&Lh.startDate===a.startDate&&Lh.raceDate===a.raceDate&&Lh.dist===a.dist;
   setCal(a);a.lowWeeks=(a.lowWeeks||[]).filter(x=>{const n=dayDiff(START,parseISO(x))/7+1;return n>=1&&n<PB.TS;});
   if(S.hist.length&&UI.editing&&sameStart){
-    let from=1;const t=today0();for(let w=1;w<=NW;w++){if(addD(wStart(w),6)<t)from=w+1;}
-    from=Math.min(Math.max(from,+a.b0||1),NW);
-    S.hist=S.hist.filter(h=>h.from<from);S.hist.push({a,from});if(S.hist.length===1)S.hist[0].from=1;
-  }else{S.hist=[{a,from:1}];S.log={};S.moves={};S.repeats=[];S.dismiss={};Object.assign(S,EMPTYX());}
+    const from=fromNext(Lh,a);if(from>curWeek()&&curWeek()>0)nextMsg=`Esta semana queda como está. El cambio rige desde el ${fmtD(wStart(from))}.`;
+    S.hist=S.hist.filter(h=>h.from<from);S.hist.push({a,from,p:1});if(S.hist.length===1)S.hist[0].from=1;
+  }else{S.hist=[{a,from:1,p:1}];S.log={};S.moves={};S.repeats=[];S.dismiss={};Object.assign(S,EMPTYX());}
   S.draft=null;rebuild();
   const ids=new Set();S.plan.forEach(W=>W.sessions.forEach(s=>ids.add(s.id)));
   for(const k in S.moves)if(!ids.has(k))delete S.moves[k];
   save();
   const cw=curWeek();UI.open=new Set();UI.view='plan';UI.tab='plan';UI.editing=false;UI.step=0;
-  render();window.scrollTo(0,0);
+  render();window.scrollTo(0,0);if(nextMsg)toast(nextMsg);return nextMsg;
 }
 
 /* ========= Eventos ========= */
@@ -2642,7 +2671,9 @@ document.addEventListener('click',async e=>{
     if(s0.xpast&&!(lfSec(f)>0)){f.err='Indica el tiempo.';render(true);return;}
     logChange(()=>{S.log[id]=lfDraftLog(s0,W);UI.lf=null;if(s0.xpast)Object.keys(S.extras).forEach(w=>S.extras[w].forEach(x=>{if(x.id===id)x.km=S.log[id].km||x.km;}));if(S.noAdj)delete S.noAdj[W.n];},W.n);UI.lf=null;if(f.hoy)window.scrollTo(0,0);}
   else if(A==='skip'){const W=weekOfS(findS(id));logChange(()=>{S.log[id]={st:'skip',date:iso(sDate(W,findS(id)))};},W.n);}
-  else if(A==='unlog'){const W=weekOfS(findS(id));if(/-race$/.test(id)&&S.log[id]&&S.log[id].st==='done'){fnShow(W.n);return;}logChange(()=>{delete S.log[id];},W.n);}
+  else if(A==='unlog'&&S.log[id]&&S.log[id].st==='done'&&!/-race$/.test(id)){const s0=findS(id),l=S.log[id],k=lkm(s0,l);
+    sheet(`<h3 style="font-size:20px">¿Desmarcar esta sesión?</h3><p>${esc(s0.title)}: ${RUNT.has(s0.type)?nf(k,2)+' km · ':''}${lmin(s0,l)} min${l.rpe?' · RPE '+l.rpe:''}</p><p class="small">Se borra lo que registraste. Si solo quieres corregir un dato, usa "Editar registro".</p><button class="btn" data-a="closeSheet">Conservar</button><button class="btn danger" style="margin-top:8px" data-a="unlogOk" data-id="${id}">Desmarcar y borrar</button>`);}
+  else if(A==='unlog'||A==='unlogOk'){if(A==='unlogOk')closeSheet();const W=weekOfS(findS(id));if(/-race$/.test(id)&&S.log[id]&&S.log[id].st==='done'){fnShow(W.n);return;}logChange(()=>{delete S.log[id];},W.n);}
   else if(A==='rOk'||A==='rNo'){const x=riskAlerts().find(r=>r.key===b.dataset.k);if(!S.dismiss)S.dismiss={};S.dismiss[b.dataset.k]=1;if(x&&A==='rOk'){applyRisk(x);rebuild();toast('Plan ajustado');}save();render(true);}
   else if(A==='adjUndo'){if(S.lastAdj){S.noAdj[S.lastAdj.src]=true;S.lastAdj=null;rebuild();save();toast('Reajuste deshecho');}render(true);}
   else if(A==='adjOk'){S.lastAdj=null;save();render(true);}
@@ -2650,8 +2681,8 @@ document.addEventListener('click',async e=>{
   else if(A==='xDay'){UI.xd=+b.dataset.v;UI.xkm=null;extraSheet(UI.xw);}
   else if(A==='extraAdd'){const w=+b.dataset.w,km=+UI.xkm;if(!(km>0)){toast('Indica los km');return;}if(!S.extras[w])S.extras[w]=[];S.extras[w].push({id:'x'+w+'-'+Date.now().toString(36),day:UI.xd,km:r05(km)||km});rebuild();save();closeSheet();UI.open.add(w);render(true);toast('Día extra añadido el '+DAYS[UI.xd].toLowerCase());}
   else if(A==='xDel'){if(!arm('xdel'+id,b,'Pulsa otra vez','Quitar'))return;Object.keys(S.extras).forEach(w=>{S.extras[w]=S.extras[w].filter(x=>x.id!==id);});delete S.log[id];rebuild();save();render(true);}
-  else if(A==='paceUp'){S.draft=fixA(JSON.parse(JSON.stringify(S.answers)));S.draft.best='5k';S.draft.bestTime=+b.dataset.v;if(S.draft.running==='no')S.draft.running='reg';UI.editing=true;generate();UI.tab='prog';render();toast('Ritmos actualizados');}
-  else if(A==='solApply'){const v=viability(),o=v&&v.sols[+b.dataset.i];if(!o)return;S.draft=JSON.parse(JSON.stringify(o.x));UI.editing=true;generate();UI.tab='res';render();window.scrollTo(0,0);toast('Plan recalculado con el cambio');}
+  else if(A==='paceUp'){S.draft=fixA(JSON.parse(JSON.stringify(S.answers)));S.draft.best='5k';S.draft.bestTime=+b.dataset.v;if(S.draft.running==='no')S.draft.running='reg';UI.editing=true;const nm=generate();UI.tab='prog';render();toast(nm||'Ritmos actualizados');}
+  else if(A==='solApply'){const v=viability(),o=v&&v.sols[+b.dataset.i];if(!o)return;S.draft=JSON.parse(JSON.stringify(o.x));UI.editing=true;const nm=generate();UI.tab='res';render();window.scrollTo(0,0);toast(nm||'Plan recalculado con el cambio');}
   else if(A==='pOk'||A==='pNo'){
     const p=proposals().find(x=>x.id===id);if(!S.dismiss)S.dismiss={};
     if(!p){render(true);return;}
