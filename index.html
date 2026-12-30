@@ -360,7 +360,7 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='5.22',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='5.23',KPREV='entrenappRunBeta.prev',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
 const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',tol:S.tol||'',wl:S.wl||newWL(),savedAt:S.savedAt||0});
 /* Check-in: frecuencia y respuestas por fecha. w = por lunes de la semana valorada; d = por día. Sobrevive a los cambios de plan */
@@ -850,7 +850,7 @@ function buildPlan(a,P,repeats,bopt){
   if(notT){if(a.canRun==='3-5'){V0=9;L0=4;}else if(a.canRun==='5+'){V0=13;L0=6;}else{V0=12;L0=6;}}
   else{V0=Math.max(cur,6);L0=Math.max(+a.longRun||0,3);}
   V0=Math.min(V0,peak);L0=Math.min(L0,maxL,lCap,V0*.6);if(a.keep){peak=V0;maxL=Math.max(r05(L0),3);}
-  let prevLong=0;const weeks=[];let cnt=0,lastV=null,lastL=null,idealL=null,kmW=0,peakL=0,tl=null,rot=0,firstKm=null,sv={};
+  let soft=false,prevLong=0;const weeks=[];let cnt=0,lastV=null,lastL=null,idealL=null,kmW=0,peakL=0,tl=null,rot=0,firstKm=null,sv={};
   const ctr={fartlek:0,hills:0,thr:{b:0,i:1,a:2}[lv],int:0,hm:{b:0,i:1,a:2}[lv]},alt={base:0,dev:0,spec:0,taper:0};
   const B0=Math.max(1,+a.b0||1);let testPend=P.est,testWk=lv==='b'&&cur<15?8:3;if(pain)testWk=Math.max(testWk,4);testWk+=B0-1;
   const plyo=ph=>ph!=='base'&&!(pain&&ph==='dev');
@@ -858,8 +858,8 @@ function buildPlan(a,P,repeats,bopt){
   const nS0=w=>(w<=3&&(+a.strengthDays||0)===0)?Math.min(SD,1):SD;
   const nSred=SD>0?Math.max(1,Math.ceil(SD/2)):0;let strShort=0,runShort=0,runShortN=0;
   const snaps={};
-  const snap=()=>JSON.parse(JSON.stringify({mode,stage,cnt,lastV,lastL,idealL,kmW,peakL,rot,firstKm,ctr,alt,testPend,sv}));
-  const restore=o=>{({mode,stage,cnt,lastV,lastL,idealL,kmW,peakL,rot,firstKm,testPend}=o);Object.assign(ctr,o.ctr);Object.assign(alt,o.alt);sv=JSON.parse(JSON.stringify(o.sv||{}));};
+  const snap=()=>JSON.parse(JSON.stringify({mode,stage,cnt,lastV,lastL,idealL,soft,kmW,peakL,rot,firstKm,ctr,alt,testPend,sv}));
+  const restore=o=>{({mode,stage,cnt,lastV,lastL,idealL,soft,kmW,peakL,rot,firstKm,testPend}=o);Object.assign(ctr,o.ctr);Object.assign(alt,o.alt);sv=JSON.parse(JSON.stringify(o.sv||{}));};
   const startDow=(startOf(a).getDay()+6)%7;
   const ADJ=(S.adj||[]),hasAdj=(w,k)=>ADJ.some(x=>x.w===w&&x.k===k);
   const RESTR=(S.rest||[]).map(r=>[parseISO(r.from),parseISO(r.to)]);
@@ -935,6 +935,11 @@ function buildPlan(a,P,repeats,bopt){
         /* Una semana algo corta no frena el plan: la carga solo baja si quedó por debajo del 70 %, si es la segunda seguida o si hubo dolor (criterio profesional). El tope de la tirada larga sigue usando lo corrido de verdad. Rige desde S.tol */
         if(tolOn(w)&&(rV<pV-.01||rL<pL-.01)&&rV>=pV*TOLMIN-.01){const We=weeks[w-3],q=We&&!We.rw&&We.vol?realOf(We):null,hurt=Wp.sessions.some(s=>S.log[s.id]&&+S.log[s.id].pain>3);
           if(!(q&&q.any&&q.V<We.vol*.95)&&!hurt){rV=Math.max(rV,pV);rL=Math.max(rL,pL);}}
+        /* Más oportunidades: una semana perdida a medias se repite; una casi entera vuelve a la última completa; dos seguidas bajan como mucho un 25 %. Desde la tercera, o con dolor, manda lo corrido de verdad (criterio profesional) */
+        const bad=X=>{if(!X||X.rw||X.ph0||!X.vol)return false;const q=realOf(X);return q.any&&q.V<X.vol*TOLMIN-.01;};
+        if(tolOn(w)&&bad(Wp)&&!Wp.sessions.some(s=>S.log[s.id]&&+S.log[s.id].pain>3)){const c=!bad(weeks[w-3])?1:!bad(weeks[w-4])?2:3;
+          if(c===1){if(rV<pV*.35&&Wp._V0){lastV=Math.min(lastV,Wp._V0);lastL=Math.min(lastL,Wp._L0||lastL);}rV=pV;rL=pL;W.soft=1;soft=true;}
+          else if(c===2){rV=Math.max(rV,pV*.75);rL=Math.max(rL,pL*.75);W.soft=2;}}
         if(rV>pV+.01||rL>pL+.01){const end=addD(wStart(Wp.n),6),dd=end<t0?end:t0;const rk=riskState(weeks,a,dd);if(rk.lvl==='orange'||rk.lvl==='red'||rk.pain7>3){rV=Math.min(rV,pV);rL=Math.min(rL,pL);Wp._held=true;}}
         rV=Math.max(3,Math.min(rV,pV*1.10));rL=Math.max(3,Math.min(rL,pL*1.10,maxL));
         if(Math.abs(rV-pV)>=.2||Math.abs(rL-pL)>=.2){const sc=Wp.Lfull&&pL?Wp.Lfull/pL:1;rL=Math.min(rL*sc,maxL);lastV=lastV*rV/pV;idealL+=rL-lastL;lastL=rL;W.realFrom=Wp.n;} /* sc: una tirada acortada por el check-in no frena la progresión */
@@ -947,10 +952,10 @@ function buildPlan(a,P,repeats,bopt){
     else{kind='load';cnt++;}
     W.kind=kind;kmW++;
     let g=a.boost?.10:.08;if(a.sleep==='<6'||a.stress==='alto')g=ADJ.some(x=>x.k==='normal'&&x.w<=w)?g:Math.min(g,.06);if(pain&&w<=4)g=Math.min(g,.05);g=Math.min(g,.10);
-    const lV0=lastV,lL0=lastL;W._L0=lastL;
+    const lV0=lastV,lL0=lastL;W._L0=lastL;W._V0=lastV;
     let V,L;
     if(lastV===null){lastV=V0;lastL=L0;idealL=Math.max(+a.longRun||0,L0);V=V0;L=L0;if(kind==='low'){V=V0*.65;L=L0*.8;}else if(kind==='taper'){V=V0*.8;L=L0*.8;}}
-    else if(kind==='load'){V=Math.min(lastV*(1+g),peak);const want=Math.min(lastL+incF(lastL),maxL,V*ratio);idealL=Math.min(idealL+incF(idealL),maxL,V*ratio);if(idealL-lCap>1.5)tl={want:Math.max(tl?tl.want:0,idealL),cap:lCap};L=Math.min(want,lCap);if(lrOn(w))L=Math.min(L,longRef(w)*1.1);lastV=V;lastL=L;}
+    else if(kind==='load'){V=Math.min(lastV*(1+g),peak);const want=Math.min(lastL+(soft&&idealL-lastL>.2?Math.max(1.5,incF(lastL)):incF(lastL)),maxL,V*ratio);idealL=Math.min(idealL+incF(idealL),maxL,V*ratio);if(idealL-lCap>1.5)tl={want:Math.max(tl?tl.want:0,idealL),cap:lCap};L=Math.min(want,lCap);if(lrOn(w))L=Math.min(L,longRef(w)*1.1);if(W.soft){V=Math.min(V,lV0);L=Math.min(L,lL0);W.adjLab=W.soft===1?'Para retomar':'Vuelta progresiva';}lastV=V;lastL=L;}
     else if(kind==='deload'){V=lastV*.75;L=lastL*.75;}
     else if(kind==='low'){V=lastV*.65;L=Math.min(lastL*.75,V*ratio);}
     else{const f=DIST.taper[Math.min(w-TS,DIST.taper.length-1)];V=lastV*f;L=Math.max(peakL,L0)*f;}
@@ -1209,7 +1214,7 @@ function proposals(){
   const t=today0(),tDow=(t.getDay()+6)%7,dis=S.dismiss||{};
   if(cw>=2&&cw<PB.TS&&!dis['wk'+cw]&&!(S.repeats||[]).some(r=>r.at===cw)){
     const prev=weekStats(S.plan[cw-2]);
-    if(prev.n&&prev.pct<.5&&histIx(cw-1)===histIx(cw)){let base=1;for(let w=cw-1;w>=1;w--){if(weekStats(S.plan[w-1]).pct>=.5){base=w;break;}}
+    if(prev.n&&prev.pct<.5&&!S.plan[cw-1].soft&&histIx(cw-1)===histIx(cw)){let base=1;for(let w=cw-1;w>=1;w--){if(weekStats(S.plan[w-1]).pct>=.5){base=w;break;}}
       out.push({k:'week',id:'wk'+cw,at:cw,base,pct:prev.pct});}
   }
   const W=S.plan[cw-1];
@@ -1349,8 +1354,12 @@ function viability(){
   restoreCal();
   VCACHE.key=key;VCACHE.v=out;return out;
 }
+/* Entre "llegas" y "no llegas": plan en marcha que queda algo corto de la referencia (85 % de la tirada larga; 90 % en 42K) pero sirve para terminar (criterio profesional) */
+const viaTight=ev=>!ev.ok&&ev.prereq&&ev.timeOk&&ev.peakV>=ev.vmin&&ev.peakL>=ev.lmin*(S.answers.dist==='42'?.9:.85)&&Object.values(S.log).some(l=>l.st==='done'&&+l.km>0);
 function viaHTML(){
   const v=viability();if(!v)return '';const ev=v.ev,a=S.answers;
+  if(viaTight(ev))return `<div class="alert" style="--c:var(--blue)"><b>Tu objetivo sigue en marcha</b><p>El plan llega a una tirada de ${nf(ev.peakL,1)} km y a ${nf(ev.peakV,1)} km en tu semana pico. La referencia para un ${DCFG[a.dist].lab} es una tirada de ${ev.lmin} km: puedes terminarlo, con un margen más justo. Sigue el plan sin intentar recuperar lo perdido.</p></div>`+
+    (v.sols.length?`<details class="card"><summary style="cursor:pointer;font-weight:600">Opciones para ganar margen</summary>${v.sols.map((o,i)=>`<div style="margin-top:14px"><p style="margin:0">${o.txt.map(esc).join('. ')}.</p><p class="small" style="margin:4px 0 0">Tirada más larga: ${nf(o.e.peakL,1)} km.</p><button class="btn sec" style="min-height:44px;font-size:15px;margin-top:8px" data-a="solApply" data-i="${i}">Aplicar</button></div>`).join('')}</details>`:'');
   if(ev.ok)return `<div class="alert" style="--c:var(--green)"><b>Con este plan llegas</b><p>Tirada más larga: ${nf(ev.peakL,1)} km. Semana pico: ${nf(ev.peakV,1)} km. Objetivo: ${hms(ev.target)}.</p></div>`;
   const why=[];
   if(!ev.prereq)why.push(a.running==='no'?`Para un 42K partiendo de no entrenar necesitas al menos 26 semanas; tienes ${ev.N}.`:`Para un 42K necesitas al menos 16 semanas; tienes ${ev.N}.`);
@@ -1365,7 +1374,7 @@ function viaHTML(){
   }
   return h;
 }
-function needsAttention(){if(!S.plan||curWeek()>NW)return false;try{if(proposals().length||wlProps().length||riskAlerts().some(x=>x.l!=='blue')||S.lastAdj)return true;const v=viability();return v&&!v.ev.ok;}catch(e){return false;}}
+function needsAttention(){if(!S.plan||curWeek()>NW)return false;try{if(proposals().length||wlProps().length||riskAlerts().some(x=>x.l!=='blue')||S.lastAdj)return true;const v=viability();return v&&!v.ev.ok&&!viaTight(v.ev);}catch(e){return false;}}
 
 /* ========= Cuestionario ========= */
 const runs=a=>a.running==='reg'||a.running==='occ';
@@ -2723,7 +2732,7 @@ function logChange(fn,wn){
   const before=S.plan.map(W=>({v:W.vol,l:W.Lplan||0}));fn();rebuild();
   let msg='Sesión guardada';
   for(let i=wn;i<S.plan.length;i++){const W=S.plan[i],b0=before[i];if(!b0)continue;if(Math.abs(W.vol-b0.v)>=.5||Math.abs((W.Lplan||0)-b0.l)>=.5){
-    const txt=`La semana ${W.n} pasa de ${nf(b0.v,1)} a ${nf(W.vol,1)} km${Math.abs((W.Lplan||0)-b0.l)>=.5?` y la tirada larga de ${nf(b0.l,1)} a ${nf(W.Lplan,1)} km`:''}, y el resto del plan se recalcula desde ahí.`;
+    const txt=`La semana ${W.n} pasa de ${nf(b0.v,1)} a ${nf(W.vol,1)} km${Math.abs((W.Lplan||0)-b0.l)>=.5?` y la tirada larga de ${nf(b0.l,1)} a ${nf(W.Lplan,1)} km`:''}, y el resto del plan se recalcula desde ahí.`+(W.soft?' Es para que retomes con calma, sin compensar lo perdido. Si fue por enfermedad, vuelve a correr cuando ya no tengas síntomas.':'');
     S.lastAdj={src:wn,w:W.n,txt};msg='Plan reajustado: semana '+W.n+' a '+nf(W.vol,1)+' km';break;}}
   const wp=S.plan[wn-1];if(wp&&wp._held)msg='Guardado. No subo la carga: hay riesgo (mira Resumen)';
   save();render(true);toast(msg);
