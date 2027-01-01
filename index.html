@@ -276,6 +276,7 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,#8E8E93 50%),l
 .sl2{padding:0 16px}.srow{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:10px 0;text-align:left;border-top:1px solid var(--sep)}.sl2>.srow:first-child{border-top:0}.srow .c{width:28px;height:28px;border-radius:50%;border:2px solid var(--chkb);flex:none;display:flex;align-items:center;justify-content:center;color:#fff}.srow .c.ok{background:var(--green);border-color:var(--green)}.srow .c.hoyc{border-color:var(--blue)}.srow .c.no{color:var(--t2)}.srow .x{flex:1;min-width:0}.srow b{display:block;font-size:16px;font-weight:600}.srow .x span{font-size:13px;color:var(--t2)}.srow .d{font-size:14px;color:var(--t2)}.srow .d.t{color:var(--blue);font-weight:600}
 .srow .chev{margin-left:-4px}.srow[aria-expanded=true] .chev{transform:rotate(90deg)}.sx{padding-bottom:14px;animation:fade .25s ease}.sx .ses{margin:0;scroll-margin-top:calc(var(--sat) + 90px)}.sx .stitle,.sx .smeta{display:none}
 .lrow{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:50px;padding:8px 0;border-top:1px solid var(--sep)}.lrow:first-child{border-top:0}.lrow>span{color:var(--t2);font-size:15px}.lrow small{display:block;font-size:13px}.lrow b{font-weight:600;font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
+.unc{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--sep);font-size:15px}.unc:first-child{border-top:0}.unc span{color:var(--t2)}.unc b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.unc b i{font-style:normal;font-weight:400;color:var(--t2)}
 .crow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font-size:16px;font-weight:600;min-height:56px;padding:8px 16px}.crow .g{flex:1}.crow .g span{display:block;font-size:13px;font-weight:400;color:var(--t2)}
 .ckp{display:flex;align-items:center;gap:14px}.ckp .g{flex:1;min-width:0}.ckp b{font-size:17px}.ckp .btn{width:auto;padding:0 18px;min-height:46px;font-size:16px}
 /* check-in */
@@ -415,18 +416,18 @@ const dist=km=>km<1?Math.round(km*1000/10)*10+' m':nf(km,1)+' km';
 /* ========= Almacenamiento ========= */
 const KEY='entrenappRunBeta.v1';
 let MEM=null;
-const KEY2='entrenappRunBeta.v2',APPV='6.0',KPREV='entrenappRunBeta.prev',KARC='entrenappRunBeta.arch',KAPPV='entrenappRunBeta.appv';
+const KEY2='entrenappRunBeta.v2',APPV='6.1',KUNDO='entrenappRunBeta.undo',KPREV='entrenappRunBeta.prev',KARC='entrenappRunBeta.arch',KAPPV='entrenappRunBeta.appv';
 /* Lo que se guarda: respuestas (con historial), registro, cambios de día y borrador. El plan se recalcula. */
-const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',tol:S.tol||'',wl:S.wl||newWL(),savedAt:S.savedAt||0});
+const persisted=()=>({app:'EntrenAppRun',v:2,hist:S.hist,log:S.log,moves:S.moves,draft:S.draft,repeats:S.repeats||[],dismiss:S.dismiss||{},extras:S.extras||{},adj:S.adj||[],rest:S.rest||[],noAdj:S.noAdj||{},lastAdj:S.lastAdj||null,jnt:S.jnt||{},lr:S.lr||'',tol:S.tol||'',wl:S.wl||newWL(),ign:S.ign||{},savedAt:S.savedAt||0});
 /* Check-in: frecuencia y respuestas por fecha. w = por lunes de la semana valorada; d = por día. Sobrevive a los cambios de plan */
 const newWL=()=>({f:'w',w:{},d:{}});
 const normWL=x=>x&&typeof x==='object'?{f:['w','d','n'].includes(x.f)?x.f:'w',w:x.w||{},d:x.d||{},...(x.a&&typeof x.a==='object'?{a:x.a}:{})}:newWL();
-const EMPTYX=()=>({extras:{},adj:[],rest:[],noAdj:{},lastAdj:null,jnt:{},lr:'',tol:''});
+const EMPTYX=()=>({ign:{},extras:{},adj:[],rest:[],noAdj:{},lastAdj:null,jnt:{},lr:'',tol:''});
 function fromV1(d){return Object.assign({hist:d.answers?[{a:fixA(d.answers),from:1}]:[],log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:[],dismiss:{},savedAt:0},EMPTYX(),{lr:d.answers?iso(nextMonday()):'',tol:d.answers?iso(nextMonday()):'',wl:newWL()});}
-function norm(d){if(!d)return null;if(d.v===2)return {hist:(d.hist||[]).map(h=>(Object.assign({a:fixA(h.a),from:h.from},h.p?{p:1}:null))),log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:d.repeats||[],dismiss:d.dismiss||{},extras:d.extras||{},adj:d.adj||[],rest:d.rest||[],noAdj:d.noAdj||{},lastAdj:d.lastAdj||null,jnt:d.jnt||{},lr:d.lr!=null?d.lr:(d.hist||[]).length?iso(nextMonday()):'',tol:d.tol!=null?d.tol:(d.hist||[]).length?iso(nextMonday()):'',wl:normWL(d.wl),savedAt:d.savedAt||0};if(d.answers||d.draft)return fromV1(d);return null;}
+function norm(d){if(!d)return null;if(d.v===2)return {hist:(d.hist||[]).map(h=>(Object.assign({a:fixA(h.a),from:h.from},h.p?{p:1}:null))),log:d.log||{},moves:d.moves||{},draft:fixA(d.draft||null),repeats:d.repeats||[],dismiss:d.dismiss||{},extras:d.extras||{},adj:d.adj||[],rest:d.rest||[],noAdj:d.noAdj||{},lastAdj:d.lastAdj||null,jnt:d.jnt||{},lr:d.lr!=null?d.lr:(d.hist||[]).length?iso(nextMonday()):'',tol:d.tol!=null?d.tol:(d.hist||[]).length?iso(nextMonday()):'',wl:normWL(d.wl),ign:d.ign||{},savedAt:d.savedAt||0};if(d.answers||d.draft)return fromV1(d);return null;}
 function load(){try{const t=localStorage.getItem(KEY2);if(t)return norm(JSON.parse(t));const o=localStorage.getItem(KEY);if(o)return norm(JSON.parse(o));}catch(e){}return null;}
 const SYNC={db:null,ref:null,state:(window.claude&&typeof window.claude.use==='function')?'local':'device',busy:false,again:false,timer:null};
-function save(){S.savedAt=Date.now();try{localStorage.setItem(KEY2,JSON.stringify(persisted()));}catch(e){}queueRemote();if(typeof pushSyncSoon==='function')pushSyncSoon();}
+function save(){unTrack();S.savedAt=Date.now();try{localStorage.setItem(KEY2,JSON.stringify(persisted()));}catch(e){}queueRemote();if(typeof pushSyncSoon==='function')pushSyncSoon();}
 function queueRemote(){if(!SYNC.ref)return;clearTimeout(SYNC.timer);SYNC.timer=setTimeout(pushRemote,700);}
 async function pushRemote(){
   if(!SYNC.ref)return;if(SYNC.busy){SYNC.again=true;return;}
@@ -450,7 +451,7 @@ function rebuild(){
   try{const la=S.hist[S.hist.length-1].a;const base=buildPlan(la,profile(la),S.repeats||[],{noReal:true});S.baseVols=base.weeks.map(W=>W.vol);}catch(e){S.baseVols=null;}
   profile(S.answers);
 }
-function adopt(d){S=Object.assign({v:2,repeats:[],dismiss:{},wl:newWL()},EMPTYX(),d);rebuild();}
+function adopt(d){S=Object.assign({v:2,repeats:[],dismiss:{},wl:newWL()},EMPTYX(),d);rebuild();unBase();}
 async function initRemote(){
   if(!ONCLAUDE){setSync('device');try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}return;}
   setSync('wait');
@@ -924,7 +925,7 @@ function buildPlan(a,P,repeats,bopt){
   /* Tirada larga: como mucho un 10 % más que la carrera más larga de los últimos 30 días (Frandsen 2025). Rige desde S.lr para no mover semanas ya empezadas */
   const TOL=S.tol?parseISO(S.tol):null,tolOn=w=>!TOL||wStart(w)>=TOL;
   const LR=S.lr?parseISO(S.lr):null,lrOn=w=>!LR||wStart(w)>=LR;
-  const longRef=w=>{let m=w-B0<4?Math.max(notT?0:+a.longRun||0,L0):0;for(let i=Math.max(0,w-5);i<w-1;i++)(weeks[i]?weeks[i].sessions:[]).forEach(s=>{if(!RUNT.has(s.type)||s.optional)return;const l=useReal?S.log[s.id]:null;m=Math.max(m,l?lkm(s,l):s.extra?0:(s.km||0));});return Math.max(m,3);};
+  const longRef=w=>{let m=w-B0<4?Math.max(notT?0:+a.longRun||0,L0):0;for(let i=Math.max(0,w-5);i<w-1;i++)(weeks[i]?weeks[i].sessions:[]).forEach(s=>{if(!RUNT.has(s.type)||s.optional)return;const l=useReal?logP(s.id):null;m=Math.max(m,l?lkm(s,l):s.extra?0:(s.km||0));});return Math.max(m,3);};
   const rL=(x,w)=>!lrOn(w)?r05(x):x<15?Math.floor(x*10+1e-6)/10:Math.floor(x*2+1e-6)/2;
   const adjWhy=(w,k)=>(ADJ.find(x=>x.w===w&&x.k===k)||{}).src==='wl'?'por tu check-in':'por la carga';
   const pushW=W=>{
@@ -943,7 +944,7 @@ function buildPlan(a,P,repeats,bopt){
     weeks.push(bopt.p&&bopt.past&&W.n<bopt.from&&bopt.past[W.n-1]?bopt.past[W.n-1]:W);
   };
   const realOf=Wp=>{let any=false,V=0,L=null;
-    Wp.sessions.forEach(s=>{if(!RUNT.has(s.type)||s.optional)return;const l=S.log[s.id];
+    Wp.sessions.forEach(s=>{if(!RUNT.has(s.type)||s.optional)return;const l=logP(s.id);
       if(s.extra){if(l&&l.st==='done'){any=true;V+=lkm(s,l);}return;}
       if(l)any=true;const k=l?(l.st==='done'?lkm(s,l):0):(s.km||0);V+=k;if(s.type==='long')L=l?(l.st==='done'?k:null):k;});
     return {any,V,L};};
@@ -990,14 +991,14 @@ function buildPlan(a,P,repeats,bopt){
       if(r.any&&Wp.vol>0){
         let rV=r.V,rL=r.L==null?(Wp._L0!=null?Wp._L0:lastL):r.L;const pV=Wp.vol,pL=Wp.Lplan||lastL;
         /* Una semana algo corta no frena el plan: la carga solo baja si quedó por debajo del 70 %, si es la segunda seguida o si hubo dolor (criterio profesional). El tope de la tirada larga sigue usando lo corrido de verdad. Rige desde S.tol */
-        if(tolOn(w)&&(rV<pV-.01||rL<pL-.01)&&rV>=pV*TOLMIN-.01){const We=weeks[w-3],q=We&&!We.rw&&We.vol?realOf(We):null,hurt=Wp.sessions.some(s=>S.log[s.id]&&+S.log[s.id].pain>3);
+        if(tolOn(w)&&(rV<pV-.01||rL<pL-.01)&&rV>=pV*TOLMIN-.01){const We=weeks[w-3],q=We&&!We.rw&&We.vol?realOf(We):null,hurt=Wp.sessions.some(s=>logP(s.id)&&+logP(s.id).pain>3);
           if(!(q&&q.any&&q.V<We.vol*.95)&&!hurt){rV=Math.max(rV,pV);rL=Math.max(rL,pL);}}
         /* Más oportunidades: una semana perdida a medias se repite; una casi entera vuelve a la última completa; dos seguidas bajan como mucho un 25 %. Desde la tercera, o con dolor, manda lo corrido de verdad (criterio profesional) */
         const bad=X=>{if(!X||X.rw||X.ph0||!X.vol)return false;const q=realOf(X);return q.any&&q.V<X.vol*TOLMIN-.01;};
-        if(tolOn(w)&&bad(Wp)&&!Wp.sessions.some(s=>S.log[s.id]&&+S.log[s.id].pain>3)){const c=!bad(weeks[w-3])?1:!bad(weeks[w-4])?2:3;
+        if(tolOn(w)&&bad(Wp)&&!Wp.sessions.some(s=>logP(s.id)&&+logP(s.id).pain>3)){const c=!bad(weeks[w-3])?1:!bad(weeks[w-4])?2:3;
           if(c===1){if(rV<pV*.35&&Wp._V0){lastV=Math.min(lastV,Wp._V0);lastL=Math.min(lastL,Wp._L0||lastL);}rV=pV;rL=pL;W.soft=1;soft=true;}
           else if(c===2){rV=Math.max(rV,pV*.75);rL=Math.max(rL,pL*.75);W.soft=2;}}
-        if(rV>pV+.01||rL>pL+.01){const end=addD(wStart(Wp.n),6),dd=end<t0?end:t0;const rk=riskState(weeks,a,dd);if(rk.lvl==='orange'||rk.lvl==='red'||rk.pain7>3){rV=Math.min(rV,pV);rL=Math.min(rL,pL);Wp._held=true;}}
+        if(rV>pV+.01||rL>pL+.01){const end=addD(wStart(Wp.n),6),dd=end<t0?end:t0;const rk=riskP(weeks,a,dd);if(rk.lvl==='orange'||rk.lvl==='red'||rk.pain7>3){rV=Math.min(rV,pV);rL=Math.min(rL,pL);Wp._held=true;}}
         rV=Math.max(3,Math.min(rV,pV*1.10));rL=Math.max(3,Math.min(rL,pL*1.10,maxL));
         if(Math.abs(rV-pV)>=.2||Math.abs(rL-pL)>=.2){const sc=Wp.Lfull&&pL?Wp.Lfull/pL:1;rL=Math.min(rL*sc,maxL);lastV=lastV*rV/pV;idealL+=rL-lastL;lastL=rL;W.realFrom=Wp.n;} /* sc: una tirada acortada por el check-in no frena la progresión */
       }
@@ -1056,7 +1057,7 @@ function buildPlan(a,P,repeats,bopt){
     if(!Qc&&bopt.p&&bopt.past&&w>=bopt.from&&!test&&nQe>=1&&types[0]!=='taper'){for(let j=3;j<=12;j++){const c=mkQ(1,j);if(L+c.km+c.eN*minE<=V*1.05){Qc=c;break;}}
       if(!Qc&&L+mkQ(1,12).km+minE>V*1.05&&Math.max(V-mkQ(1,12).km-minE,L*.8)<L*.99)Qc=mkQ(0,0);}
     if(!Qc){Qc=mkQ(Math.min(nQe,1),dk==='10'?0:2);if(L+Qc.km+minE>V*1.05){if(!test&&Qc.nReal>0&&(dk==='42'||(dk==='21'&&V<25)))Qc=mkQ(0,0);if(L+Qc.km+minE>V*1.05){L=r05(Math.max(V-Qc.km-minE,dk==='10'?Math.min(L,DIST.lmin[lv]):L*.8,3));if(kind==='load')lastL=L;}}}
-    if(kind==='load')Qc.steps.forEach(([ty,st,id])=>{const l=useReal?S.log[id]:null;ctr[ty]=(l&&(l.st==='skip'||(l.st==='done'&&+l.rpe>=8))||ADJ.some(x=>x.k==='toEasy'&&x.id===id))?st:st+1;});
+    if(kind==='load')Qc.steps.forEach(([ty,st,id])=>{const l=useReal?logP(id):null;ctr[ty]=(l&&(l.st==='skip'||(l.st==='done'&&+l.rpe>=8))||ADJ.some(x=>x.k==='toEasy'&&x.id===id))?st:st+1;});
     if(Qc.nReal===1&&types[0]!=='taper')alt[ph]++;
     Qc.list.forEach(add);
     const qUsed=Qc.qd,qKm=Qc.km;
@@ -1183,6 +1184,103 @@ function applyRisk(x){
 function riskHTML(){const al=riskAlerts();return al.map(x=>`<div class="alert" style="--c:var(--${x.l})"><b>${esc(x.title)}</b><p>${esc(x.text)}</p>${x.prop?`<p style="margin-top:6px">${esc(x.prop)}</p><div class="row" style="margin-top:10px"><button class="btn" style="min-height:44px;font-size:15px" data-a="rOk" data-k="${x.key}">Aceptar</button><button class="btn sec" style="min-height:44px;font-size:15px" data-a="rNo" data-k="${x.key}">Dejarlo así</button></div>`:`<div class="row" style="margin-top:10px"><button class="btn sec" style="min-height:44px;font-size:15px" data-a="rNo" data-k="${x.key}">Entendido</button></div>`}<p class="small" style="margin-top:8px">Orientativo. No sustituye la valoración de un profesional.</p></div>`).join('');}
 function adjHTML(){const x=S.lastAdj;if(!x)return '';
   return `<div class="alert" style="--c:var(--teal)"><b>Plan reajustado con tu carga real</b><p>${esc(x.txt)}</p><div class="row" style="margin-top:10px"><button class="btn sec" style="min-height:44px;font-size:15px" data-a="adjUndo">Deshacer</button><button class="btn sec" style="min-height:44px;font-size:15px" data-a="adjOk">Entendido</button></div></div>`;}
+/* ========= Volver al plan anterior =========
+   Cada vez que algo cambia las sesiones que vienen, se guarda cómo estaba el plan justo antes. Al volver, el registro no se toca:
+   S.ign marca las sesiones que causaron el cambio, para que la progresión las lea como antes de registrarlas. Las alertas de dolor y carga siguen usando el registro real. */
+const UNMAX=5,UNDAYS=14;
+let UN=(()=>{try{const x=JSON.parse(localStorage.getItem(KUNDO)||'null');if(x&&Array.isArray(x.b))return {b:x.b,f:x.f||null};}catch(e){}return {b:[],f:null};})(),UB=null,unLock=false;
+const logP=id=>S.ign&&S.ign[id]!==undefined&&S.log[id]?S.ign[id]||null:S.log[id];
+function riskP(w,a,d){const L=S.log,K=Object.keys(S.ign||{});if(!K.length)return riskState(w,a,d);try{S.log=Object.assign({},L);K.forEach(k=>{const l=logP(k);if(l)S.log[k]=l;else delete S.log[k];});return riskState(w,a,d);}finally{S.log=L;}}
+function unPrune(){const t=Date.now()-UNDAYS*864e5;UN.b=UN.b.filter(e=>e.at>t);if(UN.f&&UN.f.at<=t)UN.f=null;}
+function unKeep(){try{localStorage.setItem(KUNDO,JSON.stringify(UN));}catch(e){if(UN.b.length>1){UN.b.shift();unKeep();}}}
+function unClear(){UN={b:[],f:null};UB=null;try{localStorage.removeItem(KUNDO);}catch(e){}}
+/* Lo que viene: sesiones de hoy en adelante sin registrar */
+function unMap(){const m={},t=today0();if(S.plan)S.plan.forEach(W=>W.sessions.forEach(s=>{const d=dDate(W.n,dayOf(s));if(d<t||s.optional||s.xpast||S.log[s.id])return;
+  m[s.id]=[iso(d),s.type,s.title,s.km||0,s.min||0,s.circ?s.circ.map(c=>c.items.map(i=>i.n).join()).join('|'):''];}));return m;}
+function unDiff(a,b){const t=iso(today0());return [...new Set(Object.keys(a).concat(Object.keys(b)))].filter(k=>{const x=a[k],y=b[k];if(S.log[k]||!(x&&x[0]>=t)&&!(y&&y[0]>=t))return false;
+  return !x||!y||x[0]!==y[0]||x[1]!==y[1]||x[5]!==y[5]||Math.abs(x[3]-y[3])>=.5||(!x[3]&&Math.abs(x[4]-y[4])>=5)||(!['easy','long','extra'].includes(x[1])&&x[2]!==y[2]);});}
+const unCfg=()=>{const o=persisted();o.draft=null;o.wl=null;o.wla=S.wl&&S.wl.a||null;return JSON.stringify(o);};
+const unMv=()=>JSON.stringify(S.moves||{});
+function unBase(){UB=S.plan?{plan:S.plan,mv:unMv(),map:unMap(),c:unCfg()}:null;}
+const unStage=a=>JSON.stringify([a.rec?1:0,+a.b0||1,a.dist==='gen',a.blk||0]);
+function unTrack(){
+  if(unLock)return;
+  try{
+    if(!S.plan||!UB){unBase();return;}
+    if(S.plan===UB.plan&&unMv()===UB.mv)return;
+    const o=JSON.parse(UB.c),a0=o.hist[o.hist.length-1].a,a1=S.answers,fresh=a0.startDate!==a1.startDate,map=unMap();
+    if(!fresh&&unStage(a0)!==unStage(a1)){UN={b:[],f:null};unKeep();unBase();return;}
+    if(!fresh&&a1.rec){unBase();return;}
+    if(fresh||unDiff(UB.map,map).length){
+      const top=UN.b[UN.b.length-1];
+      if(!fresh&&top&&!top.fresh&&!unDiff(top.map,map).length)UN.b.pop(); /* el cambio deshizo al anterior */
+      else{
+        const ch=Object.keys(S.log).filter(k=>JSON.stringify(S.log[k])!==JSON.stringify(o.log[k])),cfg=['hist','moves','extras','adj','rest','repeats','noAdj'].some(k=>JSON.stringify(o[k])!==JSON.stringify(persisted()[k]));
+        if(fresh||ch.length||cfg)UN.b.push({at:Date.now(),c:UB.c,map:UB.map,fresh,ids:fresh?[]:ch,why:unWhy(o,fresh?[]:ch,fresh)});
+        while(UN.b.length>UNMAX)UN.b.shift();}
+      UN.f=null;unPrune();unKeep();const w=UN.b.length&&UN.b[UN.b.length-1].at>Date.now()-1000?UN.b[UN.b.length-1].why:'';if(w&&!/mover|extra/.test(w))unTell();}
+    unBase();
+  }catch(e){try{unBase();}catch(x){UB=null;}}
+}
+function unWhy(o,ids,fresh){
+  const J=JSON.stringify,ad=S.adj.filter(x=>!o.adj.some(y=>J(y)===J(x)));
+  if(fresh)return 'al crear un plan nuevo';
+  if(J(o.hist)!==J(S.hist))return 'al cambiar tus respuestas';
+  if(ad.length)return ad.some(x=>x.src==='wl'||x.id)?'con tu check-in':'por tu carga';
+  if(J(o.rest)!==J(S.rest))return 'por tu carga';
+  if(J(o.repeats)!==J(S.repeats))return 'al repetir una semana';
+  if(J(o.extras)!==J(S.extras)&&!ids.length)return 'al cambiar un día extra';
+  if(J(o.moves)!==J(S.moves))return 'al mover una sesión';
+  if(ids.length){const s=ids.length===1&&findS(ids[0]);return s?'al registrar '+s.title:'al registrar tus sesiones';}
+  return 'con tu último ajuste';}
+const unTop=()=>{unPrune();return UN.b[UN.b.length-1]||null;};
+/* Pone las decisiones guardadas en e. El registro, el check-in y las respuestas a propuestas se conservan; solo un plan nuevo trae de vuelta su propio registro */
+function unApply(e,back){
+  const o=JSON.parse(e.c),cp=x=>JSON.parse(JSON.stringify(x));
+  if(e.fresh){['hist','log','moves','repeats','dismiss','extras','adj','rest','noAdj','lr','tol','jnt','ign'].forEach(k=>{S[k]=o[k];});}
+  else{
+    const D=S.dismiss=Object.assign({},S.dismiss),mv=cp(o.moves),ex=cp(o.extras),ign=cp(o.ign||{}),a=S.answers;
+    if(back){Object.keys(S.moves).forEach(k=>{if(mv[k]!==S.moves[k])D[k]=1;});S.repeats.forEach(r=>{if(!o.repeats.some(x=>x.at===r.at))D['wk'+r.at]=1;});const b=o.hist[o.hist.length-1].a;if(+b.days!==+a.days)D['days'+b.days]=1;}
+    Object.keys(S.log).forEach(k=>{if(S.moves[k]!=null)mv[k]=S.moves[k];else delete mv[k];});
+    Object.keys(S.extras).forEach(w=>S.extras[w].forEach(x=>{if((S.log[x.id]||x.past)&&!(ex[w]||[]).some(y=>y.id===x.id))(ex[w]=ex[w]||[]).push(x);}));
+    if(back)e.ids.forEach(k=>{if(S.log[k]&&ign[k]===undefined)ign[k]=o.log[k]||0;});
+    Object.keys(ign).forEach(k=>{if(!S.log[k])delete ign[k];});
+    Object.assign(S,{hist:o.hist,moves:mv,extras:ex,ign});['adj','rest','repeats','noAdj','lr','tol'].forEach(k=>{S[k]=o[k];});
+  }
+  if(S.wl){S.wl=Object.assign({},S.wl);if(o.wla)S.wl.a=o.wla;else delete S.wl.a;}
+  S.lastAdj=null;S.draft=null;rebuild();}
+/* Calcula el plan de e sin guardarlo, para mostrar qué cambia de verdad */
+const UNK=['hist','log','moves','repeats','dismiss','extras','adj','rest','noAdj','lr','tol','jnt','ign','wl','lastAdj','draft'];
+function unSim(e,back){const k0={};UNK.forEach(k=>{k0[k]=S[k];});const s0=JSON.stringify(UNK.map(k=>S[k])),now=S.plan,m0=unMap(),n0=unRows();let r=null;
+  try{unApply(e,back);r={d:unDiff(m0,unMap()),a:n0,b:unRows()};}catch(x){}
+  const v=JSON.parse(s0);UNK.forEach((k,i)=>{S[k]=v[i]===null&&k0[k]===undefined?undefined:v[i];});rebuild();if(UB&&UB.plan===now)UB.plan=S.plan;return r;}
+function unRows(){const o={};S.plan.forEach(W=>{if(addD(wStart(W.n),6)<today0())return;const m=iso(wStart(W.n));o[m]={n:W.n,v:W.vol,l:W.Lplan||0,s:{}};W.sessions.forEach(s=>{if(s.optional||S.log[s.id]||sDate(W,s)<today0())return;o[m].s[s.id]=`${DAB[dayOf(s)]}: ${s.title}${s.km&&!/km/.test(s.title)?', '+nf(s.km,1)+' km':''}`;});});return o;}
+const unDay=at=>{const n=dayDiff(mid(new Date(at)),today0());return n<=0?'hoy':n===1?'ayer':'el '+fmtD(new Date(at));};
+const mid=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const unVal=()=>{const e=unTop();return UN.f?'En uso':e?'Cambió '+unDay(e.at):'Sin cambios';};
+/* Al cambiar el plan, el aviso breve dice dónde volver atrás */
+function unTell(){setTimeout(()=>{const x=document.querySelector('.toast');if(!x&&document.querySelector('#layer .sheet'))return;const m=x?x.textContent.trim().replace(/([^.!?])$/,'$1.'):'Tu plan se actualizó.';toast(m+' Puedes volver al plan anterior en Ajustes.',5000);},60);}
+function unTable(r){
+  const K=Object.keys(r.b).sort(),L=[],now=iso(mondayOf(today0()));
+  const A=r.a[now],B=r.b[now];
+  if(A&&B){const q=[...new Set(Object.keys(A.s).concat(Object.keys(B.s)))].filter(k=>A.s[k]!==B.s[k]);q.slice(0,4).forEach(k=>L.push(`<div class="unc"><span>Esta semana</span><b><i>${esc(A.s[k]||'Sin sesión')}</i><br>${esc(B.s[k]||'Sin sesión')}</b></div>`));}
+  const W=K.filter(k=>k!==now&&r.a[k]&&(Math.abs(r.a[k].v-r.b[k].v)>=.5||Math.abs(r.a[k].l-r.b[k].l)>=.5));
+  W.slice(0,4).forEach(k=>{const x=r.a[k],y=r.b[k],g=(l,p,q)=>Math.abs(p-q)>=.5?`${l}<i>${nf(p,1)} → </i>${nf(q,1)} km`:'';L.push(`<div class="unc"><span>Semana ${y.n}</span><b>${[g('Total ',x.v,y.v),g('Tirada larga ',x.l,y.l)].filter(Boolean).join('<br>')}</b></div>`);});
+  const more=W.length-4;
+  return (L.length?`<div class="card" style="padding:2px 16px;margin:14px 0 0;background:var(--s2)">${L.join('')}</div>`:'<p class="small">Cambia el detalle de algunas sesiones. Los kilómetros de cada semana quedan parecidos.</p>')+(more>0?`<p class="small" style="margin-top:8px">Y ${more} ${more===1?'semana más':'semanas más'} hasta la carrera.</p>`.replace(' hasta la carrera',S.answers.dist==='gen'?'':' hasta la carrera'):'');}
+function unSheet(){
+  const f=UN.f;let e=unTop(),r=null;
+  while(e&&!(r=unSim(e,true)||{d:[]}).d.length&&!e.fresh){UN.b.pop();unKeep();e=unTop();} /* ya no cambiaría nada */
+  const x=f?unSim(f,false):r,hd=t=>`<div class="shh"><h3 style="font-size:21px;margin:10px 0 6px">${t}</h3>${shX}</div>`;
+  if(!f&&!e){sheet(hd('Volver al plan anterior')+'<p>Tu plan no tuvo cambios recientes.</p><p class="small">Cada vez que se actualice, aquí podrás volver a como estaba durante los 14 días siguientes.</p><button class="btn" style="margin-top:12px" data-a="closeSheet">Entendido</button>');if(UI.view==='plan')render(true);return;}
+  if(f){sheet(hd('Estás en tu plan anterior')+'<p style="margin:0">Si recuperas el actualizado, queda así:</p>'+(x?unTable(x):'')+`<button class="btn" style="margin-top:16px" data-a="unRe">Recuperar el plan actualizado</button>${e?`<button class="btn sec" style="margin-top:8px" data-a="unGo">Volver un cambio más atrás</button>`:''}<button class="btn sec" style="margin-top:8px" data-a="closeSheet">Seguir con este</button>`);return;}
+  let pain=null;try{const q=riskNow();pain=q&&q.pain;}catch(z){}
+  sheet(hd('Volver al plan anterior')+`<p style="margin:0">Tu plan cambió ${unDay(e.at)} ${esc(e.why)}. Si vuelves, queda así:</p>`+unTable(r)+
+    (pain?'<p class="small" style="margin-top:12px"><b>Registraste dolor estos días.</b> El plan actualizado te da más margen para recuperarte.</p>':'')+
+    `<p class="small" style="margin-top:12px">${e.fresh?'También vuelve el registro que tenías en ese plan.':'Lo que registraste se conserva.'} Puedes recuperar el plan actualizado cuando quieras, durante 14 días.</p><button class="btn" style="margin-top:6px" data-a="unGo">Volver al plan anterior</button><button class="btn sec" style="margin-top:8px" data-a="closeSheet">Seguir con el actual</button>`);}
+function unEnd(t){UI.wlAcc=null;UI.lf=null;UI.wk=null;UI.sx=null;unLock=true;try{save();}finally{unLock=false;}unBase();unPrune();unKeep();closeSheet();render(true);toast(t,3200);}
+function unDo(){const e=unTop();if(!e)return;const f={at:Date.now(),c:unCfg(),fresh:e.fresh,ids:[],e};unApply(e,true);UN.b.pop();UN.f=f;unEnd(e.fresh?'Volviste a tu plan anterior.':'Volviste a tu plan anterior. Tu registro sigue igual.');}
+function unRedo(){const f=UN.f;if(!f)return;unApply(f,false);UN.f=null;if(f.e)UN.b.push(f.e);unEnd('Recuperaste el plan actualizado.');}
 /* ========= Días extra ========= */
 function extraWeeks(){const out={};if(!S.plan)return out;S.plan.forEach(W=>W.sessions.forEach(s=>{if(s.extra){const l=S.log[s.id];if(l&&l.st==='done'){(out[W.n]=out[W.n]||[]).push(dayOf(s));}}}));return out;}
 function daysProp(){
@@ -1733,7 +1831,7 @@ function gpHTML(raw){
   const pct=tot?Math.min(100,done/tot*100):0;
   if(raw)return txt;return `<div class="pgb" role="progressbar" aria-label="Avance del plan" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`;}
 /* Ajustes: lista agrupada. Una función nueva es una fila más en su grupo */
-const SI={plan:'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 17h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7',fz:'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10',jn:'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 5.2a3 3 0 0 1 0 5.6M18 14.5c1.9.8 3 2.9 3 5.5',av:'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',th:'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1',ba:'M4 12h16M4 9.5v5M20 9.5v5',bk:'M12 4v11M8 11l4 4 4-4M5 19h14',cp:'M9 9h10v11H9zM5 15V4h10',rs:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'};
+const SI={un:'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',plan:'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 17h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7',fz:'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10',jn:'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 5.2a3 3 0 0 1 0 5.6M18 14.5c1.9.8 3 2.9 3 5.5',av:'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',th:'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1',ba:'M4 12h16M4 9.5v5M20 9.5v5',bk:'M12 4v11M8 11l4 4 4-4M5 19h14',cp:'M9 9h10v11H9zM5 15V4h10',rs:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'};
 const sIco=k=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SI[k]}"/></svg>`;
 const sChev='<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="var(--t2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
 const sRow=(ic,l,v,act,cls)=>`<button class="sR${cls?' '+cls:''}" ${act}>${ic?sIco(ic):''}<span class="in"><span class="sl">${l}</span>${v?`<span class="sv">${esc(v)}</span>`:''}${ic?sChev:''}</span></button>`;
@@ -1789,7 +1887,7 @@ function settingsHTML(){
   if(UI.setv==='ba')return sSub('Barra de progreso',sGrp('',sPick('gpm',[['km','Km','Kilómetros hechos y previstos'],['ses','Sesiones','Sesiones hechas del plan'],['weeks','Semanas','Semanas completadas']],gm)));
   const sd=a.strDays==null||a.strDays===''?2:+a.strDays,sm=[20,30,45,60].includes(+a.strMin)?+a.strMin:45;
   return `<div class="fade"><div class="sTop"><div class="lt">Ajustes</div><button data-a="setBack">Listo</button></div>`+
-    sGrp('Entrenamiento',[sRow('plan','Mis respuestas',a.rec?'Recuperación':a.dist==='gen'?'Forma general':`${dlab(a)} · ${fmtD(raceOf(a))}`,a.rec?'data-a="edit"':'data-a="setSub" data-v="resp"'),sRow('fz','Fuerza',sd===0?'Sin fuerza':`${sd} ${sd===1?'día':'días'} · ${sm} min`,'data-a="fzOpen"'),sRow('jn','Correr juntos','','data-a="jInbox"')])+
+    sGrp('Entrenamiento',[sRow('plan','Mis respuestas',a.rec?'Recuperación':a.dist==='gen'?'Forma general':`${dlab(a)} · ${fmtD(raceOf(a))}`,a.rec?'data-a="edit"':'data-a="setSub" data-v="resp"'),sRow('un','Volver al plan anterior',unVal(),'data-a="unOpen"'),sRow('fz','Fuerza',sd===0?'Sin fuerza':`${sd} ${sd===1?'día':'días'} · ${sm} min`,'data-a="fzOpen"'),sRow('jn','Correr juntos','','data-a="jInbox"')])+
     sGrp('App',[sRow('av','Avisos y check-in',p.on&&pushSupport().ok?'Activados':'Sin avisos','data-a="setSub" data-v="av"'),sRow('th','Tema',light?'Claro':'Oscuro','data-a="setSub" data-v="th"'),sRow('ba','Barra de progreso',PBN[gm]||'Sesiones','data-a="setSub" data-v="ba"')])+
     sGrp('Datos',[sRow('bk','Copia de seguridad','','data-a="backup"'),sRow('cp','Copiar plan como texto','','data-a="copy"'),sRow('rs',ar?'Pulsa otra vez para borrar':'Empezar de nuevo','','data-a="reset"','red')])+
     `<div class="foot" id="sync" role="status">${syncText()}</div><div class="foot">Este plan es orientativo y no sustituye una valoración médica o profesional. Versión ${APPV}</div></div>`;
@@ -2262,7 +2360,7 @@ function doImport(btn){
   const nd=d&&d.app==='EntrenAppRun'?norm(d):null;
   if(!nd||!nd.hist.length){err.textContent='No es una copia de EntrenApp Run.';return;}
   if(S.answers&&!arm('imp',btn,'Pulsa otra vez para sustituir',btn?btn.textContent:'Importar'))return;
-  nd.draft=null;adopt(nd);save();closeSheet();
+  nd.draft=null;unClear();adopt(nd);save();closeSheet();
   UI.view='plan';UI.tab='plan';UI.open=new Set();render();window.scrollTo(0,0);toast('Copia importada');
 }
 function arm(key,btn,label,orig){
@@ -2858,6 +2956,7 @@ document.addEventListener('click',async e=>{
     sheet(`<h3 style="font-size:20px">¿Desmarcar esta sesión?</h3><p>${esc(s0.title)}: ${RUNT.has(s0.type)?nf(k,2)+' km · ':''}${lmin(s0,l)} min${l.rpe?' · RPE '+l.rpe:''}</p><p class="small">Se borra lo que registraste. Si solo quieres corregir un dato, usa "Editar registro".</p><button class="btn" data-a="closeSheet">Conservar</button><button class="btn danger" style="margin-top:8px" data-a="unlogOk" data-id="${id}">Desmarcar y borrar</button>`);}
   else if(A==='unlog'||A==='unlogOk'){if(A==='unlogOk')closeSheet();const W=weekOfS(findS(id));if(/-race$/.test(id)&&S.log[id]&&S.log[id].st==='done'){fnShow(W.n);return;}logChange(()=>{delete S.log[id];},W.n);}
   else if(A==='rOk'||A==='rNo'){const x=riskAlerts().find(r=>r.key===b.dataset.k);if(!S.dismiss)S.dismiss={};S.dismiss[b.dataset.k]=1;if(x&&A==='rOk'){applyRisk(x);rebuild();toast('Plan ajustado');}save();render(true);}
+  else if(A==='adjUndo'&&unTop()&&unTop().ids.length)unSheet();
   else if(A==='adjUndo'){if(S.lastAdj){S.noAdj[S.lastAdj.src]=true;S.lastAdj=null;rebuild();save();toast('Reajuste deshecho');}render(true);}
   else if(A==='adjOk'){S.lastAdj=null;save();render(true);}
   else if(A==='extraOpen'){UI.xd=null;UI.xkm=null;UI.xw=+b.dataset.w;extraSheet(UI.xw);}
@@ -2879,6 +2978,9 @@ document.addEventListener('click',async e=>{
     save();render(true);}
   else if(A==='edit'){UI.convert=false;S.draft=fixA(JSON.parse(JSON.stringify(S.answers)));UI.editing=true;UI.view='quiz';UI.step=0;UI.errs={};render();window.scrollTo(0,0);}
   else if(A==='copy'){const t=planText();const ok=await copyText(t);if(ok)toast('Plan copiado al portapapeles');else sheet(`<h3>Copiar plan</h3><p class="small">Tu navegador no permite copiar directamente. Mantén pulsado el texto, selecciona todo y copia.</p><textarea readonly style="min-height:50vh">${esc(t)}</textarea><button class="btn sec" style="margin-top:10px" data-a="closeSheet">Cerrar</button>`);}
+  else if(A==='unOpen')unSheet();
+  else if(A==='unGo')unDo();
+  else if(A==='unRe')unRedo();
   else if(A==='backup')backupSheet();
   else if(A==='closeSheet')closeSheet();
   else if(A==='loadInfo')loadSheet();
@@ -2892,14 +2994,14 @@ document.addEventListener('click',async e=>{
   else if(A==='bkFile'){const txt=JSON.stringify(persisted());let ok=false;
     if(!ONCLAUDE){try{const u=URL.createObjectURL(new Blob([txt],{type:'application/json'})),a2=document.createElement('a');a2.href=u;a2.download='entrenapp-run-progreso-'+iso(today0())+'.json';document.body.appendChild(a2);a2.click();a2.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);ok=true;}catch(x){}}
     toast(ok?'Archivo descargado':'Aquí no se pueden descargar archivos: usa Copiar texto');}
-  else if(A==='bkArch'){const pb=archBackup();if(!pb)return;if(!arm('arch',b,'Pulsa otra vez para recuperar','Recuperar ese plan'))return;adopt(pb.d);save();closeSheet();UI.view='plan';UI.tab='plan';UI.open=new Set();render();window.scrollTo(0,0);toast('Plan anterior recuperado');}
-  else if(A==='bkPrev'){const pb=prevBackup();if(!pb)return;if(!arm('prev',b,'Pulsa otra vez para restaurar','Restaurar esa copia'))return;adopt(pb.d);save();closeSheet();UI.view='plan';UI.tab='plan';UI.open=new Set();render();window.scrollTo(0,0);toast('Copia anterior restaurada');}
+  else if(A==='bkArch'){const pb=archBackup();if(!pb)return;if(!arm('arch',b,'Pulsa otra vez para recuperar','Recuperar ese plan'))return;unClear();adopt(pb.d);save();closeSheet();UI.view='plan';UI.tab='plan';UI.open=new Set();render();window.scrollTo(0,0);toast('Plan anterior recuperado');}
+  else if(A==='bkPrev'){const pb=prevBackup();if(!pb)return;if(!arm('prev',b,'Pulsa otra vez para restaurar','Restaurar esa copia'))return;unClear();adopt(pb.d);save();closeSheet();UI.view='plan';UI.tab='plan';UI.open=new Set();render();window.scrollTo(0,0);toast('Copia anterior restaurada');}
   else if(A==='reset'){
     if(!arm('reset',b.querySelector('.sl')||b,'Pulsa otra vez para borrar','Empezar de nuevo'))return;
-    UI.armed.reset=false;S=Object.assign({v:2,hist:[],log:{},moves:{},draft:null,repeats:[],dismiss:{},savedAt:0,wl:newWL()},EMPTYX());try{localStorage.removeItem(KEY);}catch(x){}save();UI.view='welcome';render();window.scrollTo(0,0);}
+    UI.armed.reset=false;unClear();S=Object.assign({v:2,hist:[],log:{},moves:{},draft:null,repeats:[],dismiss:{},savedAt:0,wl:newWL()},EMPTYX());try{localStorage.removeItem(KEY);}catch(x){}save();UI.view='welcome';render();window.scrollTo(0,0);}
 });
 function logChange(fn,wn){
-  const before=S.plan.map(W=>({v:W.vol,l:W.Lplan||0}));fn();rebuild();
+  const before=S.plan.map(W=>({v:W.vol,l:W.Lplan||0})),l0={};Object.keys(S.ign||{}).forEach(k=>{l0[k]=JSON.stringify(S.log[k]||0);});fn();Object.keys(l0).forEach(k=>{if(JSON.stringify(S.log[k]||0)!==l0[k])delete S.ign[k];});rebuild();
   let msg='Sesión guardada';
   for(let i=wn;i<S.plan.length;i++){const W=S.plan[i],b0=before[i];if(!b0)continue;if(Math.abs(W.vol-b0.v)>=.5||Math.abs((W.Lplan||0)-b0.l)>=.5){
     const txt=`La semana ${W.n} pasa de ${nf(b0.v,1)} a ${nf(W.vol,1)} km${Math.abs((W.Lplan||0)-b0.l)>=.5?` y la tirada larga de ${nf(b0.l,1)} a ${nf(W.Lplan,1)} km`:''}, y el resto del plan se recalcula desde ahí.`+(W.soft?' Es para que retomes con calma, sin compensar lo perdido. Si fue por enfermedad, vuelve a correr cuando ya no tengas síntomas.':'');
@@ -3188,7 +3290,7 @@ render();
 const jShow=()=>UI.invCut?jInbox(true):jRecvSheet();
 if(UI.inv||UI.invCut)setTimeout(jShow,150);
 addEventListener('hashchange',()=>{if(jFromHash())jShow();});
-if(UI.updated&&S.answers)setTimeout(()=>toast(UI.oldV<5?'App actualizada: check-in, fuerza nueva, cierre de carrera, avisos e imágenes para compartir. Tu registro sigue igual.':UI.preCk?'App actualizada: check-in, ajustes más ordenados y fuerza más global. Tu registro sigue igual.':'App actualizada.'),400);
+if(UI.updated&&S.answers)setTimeout(()=>toast(UI.oldV<5?'App actualizada: check-in, fuerza nueva, cierre de carrera, avisos e imágenes para compartir. Tu registro sigue igual.':UI.preCk?'App actualizada: check-in, ajustes más ordenados y fuerza más global. Tu registro sigue igual.':'App actualizada. Ahora, si tu plan cambia, puedes volver al anterior en Ajustes.',5000),400);
 /* Animación de apertura: 0,8 s (1,5 s la primera vez). Para quitarla, borra este bloque y el div #splash. */
 (function(){
   const sp=document.getElementById('splash');if(!sp)return;const end=()=>sp.remove();
